@@ -13,10 +13,11 @@ class Profile(BaseModel):
 class Team(BaseModel):
     id: str
     name: str
+    members_count: int
     join_code: str
     submissions_count: int
     best_score: float
-    github_repo_link: str
+    github_repo_link: str | None
     created_at: str
     updated_at: str
 
