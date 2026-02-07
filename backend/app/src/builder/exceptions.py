@@ -1,16 +1,6 @@
-"""
+
 #Custom exception hierarchy for the DO-judge builder and execution pipeline.
 
-Design goals:
-- Clear error categories
-- Meaningful messages for users
-- Easy mapping to submission status (FAILED / REJECTED)
-"""
-
-
-# -------------------------
-# Base exceptions
-# -------------------------
 
 class DOJudgeError(Exception):
     """
@@ -33,10 +23,6 @@ class JudgeError(DOJudgeError):
     """
     pass
 
-
-# -------------------------
-# Builder-specific errors
-# -------------------------
 
 class InvalidSubmissionError(BuilderError):
     """
@@ -74,10 +60,6 @@ class DockerBuildTimeoutError(BuilderError):
     pass
 
 
-# -------------------------
-# Runtime / execution errors
-# -------------------------
-
 class RuntimeExecutionError(JudgeError):
     """
     Error while executing user code inside the container.
@@ -106,10 +88,6 @@ class ForbiddenOperationError(JudgeError):
     """
     pass
 
-
-# -------------------------
-# Scoring / result errors
-# -------------------------
 
 class ScoringError(JudgeError):
     """

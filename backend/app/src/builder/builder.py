@@ -11,20 +11,7 @@ def build_submission_image(
     submission_path: str,
     workdir: str = "/tmp/do_judge_builder"
 ) -> str:
-    """
-    Orchestrates the build process for a submission.
 
-    Args:
-        submission_id: Unique ID of the submission
-        submission_path: Path to extracted submission directory
-        workdir: Temporary working directory
-
-    Returns:
-        Docker image tag (str)
-
-    Raises:
-        BuilderError on failure
-    """
 
     submission_path = Path(submission_path)
     workdir = Path(workdir) / submission_id

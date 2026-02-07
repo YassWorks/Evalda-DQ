@@ -21,19 +21,7 @@ def build_docker_image(
     dockerfile_path: Path,
     image_tag: str
 ) -> None:
-    """
-    Build a Docker image from a context directory.
     
-    Args:
-        context_dir: Directory containing Dockerfile and build context
-        dockerfile_path: Path to the Dockerfile
-        image_tag: Tag for the resulting image
-        
-    Raises:
-        DockerBuildError on build failure
-        DockerBuildTimeoutError if build exceeds time limits
-        SubmissionTooLargeError if image exceeds size limits
-    """
     context_dir = Path(context_dir)
     dockerfile_path = Path(dockerfile_path)
     
@@ -47,9 +35,7 @@ def _docker_build(
     dockerfile_path: Path,
     image_tag: str
 ) -> None:
-    """
-    Build Docker image with timeout enforcement.
-    """
+    
     start_time = time.time()
 
     process = subprocess.Popen(
@@ -121,24 +107,13 @@ def _enforce_image_size(image_tag: str) -> None:
         )
 
 
-# -------------------------
-# Legacy class (deprecated)
-# -------------------------
-    """
-    Responsible for:
-    - Generating Dockerfile
-    - Building Docker image
-    - Enforcing time & size limits
-    """
 
     def __init__(self, submission_path: Path):
         self.submission_path = submission_path
         self.image_tag = f"dojudge-submission:{uuid.uuid4().hex}"
 
     def build(self) -> str:
-        """
-        Builds the Docker image and returns the image tag.
-        """
+        
         self._generate_dockerfile()
         self._docker_build()
         self._enforce_image_size()
@@ -150,9 +125,7 @@ def _enforce_image_size(image_tag: str) -> None:
         generate_dockerfile(dockerfile_path=dockerfile_path)
 
     def _docker_build(self):
-        """
-        Build Docker image with timeout enforcement.
-        """
+        
         start_time = time.time()
 
         process = subprocess.Popen(
@@ -187,9 +160,7 @@ def _enforce_image_size(image_tag: str) -> None:
             )
 
     def _enforce_image_size(self):
-        """
-        Ensure Docker image does not exceed size limit.
-        """
+    
         try:
             result = subprocess.run(
                 [
