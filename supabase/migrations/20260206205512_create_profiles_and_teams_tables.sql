@@ -7,10 +7,6 @@ DROP TABLE IF EXISTS public.teams;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 
-DROP TRIGGER IF EXISTS protect_role_on_update ON public.profiles;
-
-DROP TRIGGER IF EXISTS enforce_default_role_on_insert ON public.profiles;
-
 DROP FUNCTION IF EXISTS public.handle_new_user ();
 
 DROP FUNCTION IF EXISTS public.handle_updated_at ();
