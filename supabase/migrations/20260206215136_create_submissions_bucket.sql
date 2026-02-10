@@ -1,9 +1,4 @@
 -------------------------------
--- Drops
--------------------------------
-DELETE FROM storage.buckets WHERE id = 'submissions';
-
--------------------------------
 -- Storage Bucket
 -------------------------------
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
@@ -13,7 +8,7 @@ VALUES (
     false,
     52428800, -- 50MB limit
     ARRAY['application/zip']
-);
+) ON CONFLICT (id) DO NOTHING;
 
 -------------------------------
 -- RLS Policies
