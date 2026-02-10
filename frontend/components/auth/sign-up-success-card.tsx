@@ -16,7 +16,7 @@ export function SignUpSuccessCard() {
       <CardContent>
         <p className="text-sm text-muted-foreground">
           You&apos;ve successfully signed up. Please check your email to confirm
-          your account before signing in.
+          your account. Clicking the verification link will automatically sign you in.
         </p>
       </CardContent>
     </Card>
