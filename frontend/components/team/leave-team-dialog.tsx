@@ -52,7 +52,7 @@ export function LeaveTeamDialog({ teamName }: LeaveTeamDialogProps) {
         <DialogHeader>
           <DialogTitle>Leave Team</DialogTitle>
           <DialogDescription>
-            Are you sure you want to leave {teamName}? You'll need a join code
+            Are you sure you want to leave {teamName}? You&apos;ll need a join code
             to rejoin.
           </DialogDescription>
         </DialogHeader>

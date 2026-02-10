@@ -49,11 +49,7 @@ export function AdminUsersPanel() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  useEffect(() => {
-    fetchUsers();
-  }, [currentPage, debouncedSearch]);
-
-  const fetchUsers = async () => {
+  const fetchUsers = useCallback(async () => {
     setLoading(true);
     try {
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -88,7 +84,7 @@ export function AdminUsersPanel() {
 
       if (error) throw error;
 
-      const usersWithTeamNames = (data || []).map((user: any) => ({
+      const usersWithTeamNames = (data || []).map((user: Profile & { teams?: { name: string } }) => ({
         ...user,
         team_name: user.teams?.name || null,
         teams: undefined,
@@ -101,7 +97,11 @@ export function AdminUsersPanel() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, debouncedSearch, supabase]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [currentPage, debouncedSearch, fetchUsers]);
 
   const totalPages = Math.ceil(totalCount / ITEMS_PER_PAGE);
 

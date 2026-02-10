@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Card,
   CardContent,
@@ -58,11 +58,7 @@ export function AdminTeamsPanel() {
     return () => clearTimeout(timer);
   }, [searchQuery]);
 
-  useEffect(() => {
-    fetchTeams();
-  }, [currentPage, debouncedSearch]);
-
-  const fetchTeams = async () => {
+  const fetchTeams = useCallback(async () => {
     setLoading(true);
     try {
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
@@ -115,7 +111,11 @@ export function AdminTeamsPanel() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [currentPage, debouncedSearch, supabase]);
+
+  useEffect(() => {
+    fetchTeams();
+  }, [currentPage, debouncedSearch, fetchTeams]);
 
   const fetchTeamMembers = async (teamId: string) => {
     try {
