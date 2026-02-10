@@ -1,11 +1,13 @@
 import { LoginForm } from "@/components/login-form";
+import { AuthPageWrapper } from "@/components/auth/auth-page-wrapper";
+import { AuthGuard } from "@/components/auth/auth-guard";
 
 export default function Page() {
   return (
-    <div className="flex min-h-svh w-full items-center justify-center p-6 md:p-10">
-      <div className="w-full max-w-sm">
+    <AuthGuard>
+      <AuthPageWrapper>
         <LoginForm />
-      </div>
-    </div>
+      </AuthPageWrapper>
+    </AuthGuard>
   );
 }

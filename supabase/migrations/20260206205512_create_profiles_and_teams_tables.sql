@@ -1,0 +1,259 @@
+-------------------------------
+-- Drops
+-------------------------------
+DROP TABLE IF EXISTS public.profiles;
+
+DROP TABLE IF EXISTS public.teams;
+
+DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
+
+DROP FUNCTION IF EXISTS public.handle_new_user ();
+
+DROP FUNCTION IF EXISTS public.handle_updated_at ();
+
+-------------------------------
+-- Tables
+-------------------------------
+CREATE TABLE public.teams (
+    id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+    name TEXT NOT NULL,
+    join_code TEXT NOT NULL UNIQUE,
+    submissions_count INTEGER NOT NULL DEFAULT 0,
+    best_score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    github_repo_link TEXT,
+    creator_id UUID NOT NULL REFERENCES auth.users(id),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+CREATE TABLE public.profiles (
+    id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
+    team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
+    email TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-------------------------------
+-- Indexes
+-------------------------------
+CREATE INDEX idx_profiles_team_id ON public.profiles (team_id);
+
+CREATE UNIQUE INDEX idx_teams_join_code ON public.teams (join_code);
+
+-------------------------------
+-- Functions & Triggers
+-------------------------------
+CREATE OR REPLACE FUNCTION public.handle_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = timezone('utc'::text, now());
+    RETURN NEW;
+END;
+$$ language 'plpgsql';
+
+CREATE TRIGGER handle_updated_at
+    BEFORE UPDATE ON public.profiles
+    FOR EACH ROW
+    EXECUTE PROCEDURE public.handle_updated_at();
+
+CREATE TRIGGER handle_updated_at
+    BEFORE UPDATE ON public.teams
+    FOR EACH ROW
+    EXECUTE PROCEDURE public.handle_updated_at();
+
+-- Auto-create profile on user signup
+CREATE OR REPLACE FUNCTION public.handle_new_user()
+RETURNS TRIGGER AS $$
+BEGIN
+    INSERT INTO public.profiles (id, email, team_id)
+    VALUES (NEW.id, NEW.email, NULL);
+    RETURN NEW;
+END;
+$$ language 'plpgsql' SECURITY DEFINER;
+
+CREATE TRIGGER on_auth_user_created
+    AFTER INSERT ON auth.users
+    FOR EACH ROW
+    EXECUTE PROCEDURE public.handle_new_user();
+
+-- Securely join a team using a code without exposing the whole table
+CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
+RETURNS VOID AS $$
+DECLARE
+    target_team_id UUID;
+    member_count INTEGER;
+BEGIN
+    -- Find the team ID by join code (runs with service privileges via SECURITY DEFINER)
+    SELECT id INTO target_team_id FROM public.teams WHERE join_code = UPPER(code);
+    
+    IF target_team_id IS NULL THEN
+        RAISE EXCEPTION 'Invalid join code';
+    END IF;
+
+    -- Check current member count
+    SELECT COUNT(*) INTO member_count FROM public.profiles WHERE team_id = target_team_id;
+
+    IF member_count >= 4 THEN
+        RAISE EXCEPTION 'Team is full (maximum 4 members)';
+    END IF;
+
+    -- Update the user's profile
+    UPDATE public.profiles 
+    SET team_id = target_team_id 
+    WHERE id = auth.uid();
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Ensure authenticated users can call the function
+GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
+-- Securely leave a team with ownership transfer or cleanup
+CREATE OR REPLACE FUNCTION public.leave_team()
+RETURNS VOID AS $$
+DECLARE
+    current_team_id UUID;
+    next_creator_id UUID;
+BEGIN
+    -- Get the user's current team
+    SELECT team_id INTO current_team_id FROM public.profiles WHERE id = auth.uid();
+    
+    IF current_team_id IS NULL THEN
+        RETURN;
+    END IF;
+
+    -- Remove user from team
+    UPDATE public.profiles SET team_id = NULL WHERE id = auth.uid();
+
+    -- Find the next oldest member to take over as creator
+    SELECT id INTO next_creator_id FROM public.profiles 
+    WHERE team_id = current_team_id 
+    ORDER BY created_at ASC 
+    LIMIT 1;
+
+    IF next_creator_id IS NOT NULL THEN
+        -- Transfer creator role if the leaving user was the current creator
+        UPDATE public.teams 
+        SET creator_id = next_creator_id 
+        WHERE id = current_team_id AND creator_id = auth.uid();
+    ELSE
+        -- No members left, delete the team
+        DELETE FROM public.teams WHERE id = current_team_id;
+    END IF;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Ensure authenticated users can call the function
+GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
+
+-- Securely kick a member from a team (team leader only)
+CREATE OR REPLACE FUNCTION public.kick_member(member_id UUID)
+RETURNS VOID AS $$
+DECLARE
+    leader_team_id UUID;
+    member_team_id UUID;
+    leader_creator_id UUID;
+BEGIN
+    -- Get the leader's team and verify they are the creator
+    SELECT team_id INTO leader_team_id FROM public.profiles WHERE id = auth.uid();
+    
+    IF leader_team_id IS NULL THEN
+        RAISE EXCEPTION 'You are not in a team';
+    END IF;
+
+    -- Verify the leader is the creator of their team
+    SELECT creator_id INTO leader_creator_id FROM public.teams WHERE id = leader_team_id;
+    
+    IF leader_creator_id != auth.uid() THEN
+        RAISE EXCEPTION 'Only the team leader can kick members';
+    END IF;
+
+    -- Get the member's team
+    SELECT team_id INTO member_team_id FROM public.profiles WHERE id = member_id;
+
+    -- Verify the member is in the same team
+    IF member_team_id != leader_team_id THEN
+        RAISE EXCEPTION 'Member is not in your team';
+    END IF;
+
+    -- Prevent kicking yourself
+    IF member_id = auth.uid() THEN
+        RAISE EXCEPTION 'Cannot kick yourself. Use leave team instead.';
+    END IF;
+
+    -- Remove the member from the team
+    UPDATE public.profiles SET team_id = NULL WHERE id = member_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Ensure authenticated users can call the function
+GRANT EXECUTE ON FUNCTION public.kick_member(UUID) TO authenticated;
+
+-------------------------------
+-- RLS
+-------------------------------
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
+
+ALTER TABLE public.teams ENABLE ROW LEVEL SECURITY;
+
+-- Profiles: Viewable by everyone, editable by owner
+CREATE POLICY "Public profiles are viewable by everyone" ON public.profiles FOR
+SELECT USING (true);
+
+CREATE POLICY "Users can update own profile" ON public.profiles FOR
+UPDATE USING (auth.uid () = id);
+
+CREATE POLICY "Team leader can update member profiles" ON public.profiles FOR
+UPDATE USING (
+    EXISTS (
+        SELECT 1
+        FROM public.teams t
+        WHERE t.id = profiles.team_id
+        AND t.creator_id = auth.uid()
+    )
+);
+
+-- Teams: Strictly private - only members and creators can see
+CREATE POLICY "Team members and creator can view their team" ON public.teams FOR
+SELECT USING (
+        auth.uid () = creator_id
+        OR EXISTS (
+            SELECT 1
+            FROM public.profiles
+            WHERE
+                profiles.team_id = teams.id
+                AND profiles.id = auth.uid ()
+        )
+    );
+
+CREATE POLICY "Authenticated users can create teams" ON public.teams FOR
+INSERT
+WITH
+    CHECK (
+        auth.role () = 'authenticated'
+        AND creator_id = auth.uid ()
+    );
+
+CREATE POLICY "Team members and creator can update their team" ON public.teams FOR
+UPDATE USING (
+    auth.uid () = creator_id
+    OR EXISTS (
+        SELECT 1
+        FROM public.profiles
+        WHERE
+            profiles.team_id = teams.id
+            AND profiles.id = auth.uid ()
+    )
+);
+
+-------------------------------
+-- Permissions
+-------------------------------
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO service_role;
+
+GRANT SELECT ON public.profiles TO anon;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.teams TO authenticated;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.teams TO service_role;
