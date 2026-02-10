@@ -76,6 +76,8 @@ CREATE TRIGGER handle_updated_at
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_updated_at();
 
+--------------------------------------------------------------
+
 -- Auto-create profile on user signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
@@ -91,6 +93,7 @@ CREATE TRIGGER on_auth_user_created
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_new_user();
 
+--------------------------------------------------------------
 
 -- Check if the current user is an admin
 CREATE OR REPLACE FUNCTION public.is_admin()
@@ -109,6 +112,11 @@ RETURNS TRIGGER AS $$
 BEGIN
     -- If role isn't changing, allow the update
     IF NEW.role = OLD.role THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow postgres superuser (Supabase dashboard) to change roles
+    IF session_user = 'postgres' THEN
         RETURN NEW;
     END IF;
 
@@ -132,11 +140,18 @@ CREATE TRIGGER protect_role_on_update
     FOR EACH ROW
     EXECUTE FUNCTION public.protect_role_on_update();
 
+--------------------------------------------------------------
+
 -- Defense-in-depth: force role = 'user' for non-service-role inserts
 CREATE OR REPLACE FUNCTION public.enforce_default_role_on_insert()
 RETURNS TRIGGER AS $$
 BEGIN
-    -- Allow service_role to set any role
+    -- Allow postgres superuser (Supabase dashboard) to set any role
+    IF session_user = 'postgres' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow service_role (backend/admin SDK) to set any role
     IF current_setting('role', true) = 'service_role' THEN
         RETURN NEW;
     END IF;
@@ -151,6 +166,8 @@ CREATE TRIGGER enforce_default_role_on_insert
     BEFORE INSERT ON public.profiles
     FOR EACH ROW
     EXECUTE FUNCTION public.enforce_default_role_on_insert();
+
+--------------------------------------------------------------
 
 -- Securely join a team using a code without exposing the whole table
 CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
@@ -216,6 +233,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+--------------------------------------------------------------
 
 -- Securely kick a member from a team (team leader only)
 CREATE OR REPLACE FUNCTION public.kick_member(member_id UUID)
