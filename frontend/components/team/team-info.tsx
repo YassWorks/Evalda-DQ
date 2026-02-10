@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -24,7 +30,17 @@ import {
 } from "@/components/ui/dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { createClient } from "@/lib/supabase/client";
-import { Copy, ExternalLink } from "lucide-react";
+import {
+  Copy,
+  ExternalLink,
+  Github,
+  History,
+  Loader2,
+  Check,
+} from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { toast } from "sonner";
 
 interface Team {
   id: string;
@@ -33,7 +49,7 @@ interface Team {
   submissions_count: number;
   best_score: number;
   creator_id: string;
-  github_repo_link: string;
+  github_repo_link: string | null;
   created_at: string;
 }
 
@@ -54,6 +70,8 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
+  const [repoUrl, setRepoUrl] = useState(team?.github_repo_link || "");
+  const [updatingRepo, setUpdatingRepo] = useState(false);
   const router = useRouter();
 
   if (!team) {
@@ -63,6 +81,41 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
       </Alert>
     );
   }
+
+  const handleUpdateRepo = async () => {
+    if (repoUrl && !isValidGithubUrl(repoUrl)) {
+      toast.error("Invalid GitHub URL", {
+        description: "Please use the format: github.com/username/repo",
+      });
+      return;
+    }
+
+    setUpdatingRepo(true);
+    setError("");
+    const supabase = createClient();
+
+    const { error: updateError } = await supabase
+      .from("teams")
+      .update({ github_repo_link: repoUrl })
+      .eq("id", team.id);
+
+    if (updateError) {
+      setError("Failed to update repo link: " + updateError.message);
+      toast.error("Failed to update", {
+        description: updateError.message,
+      });
+    } else {
+      toast.success("Repository link updated successfully");
+      router.refresh();
+    }
+    setUpdatingRepo(false);
+  };
+
+  const isValidGithubUrl = (url: string): boolean => {
+    const pattern =
+      /^(https?:\/\/)?(www\.)?github\.com\/[a-zA-Z0-9_-]+\/[a-zA-Z0-9_.-]+\/?$/;
+    return pattern.test(url);
+  };
 
   const handleCopyJoinCode = async () => {
     await navigator.clipboard.writeText(team.join_code);
@@ -89,11 +142,21 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
     router.refresh();
   };
 
+  const normalizeUrl = (url: string) => {
+    try {
+      return new URL(url).href;
+    } catch {
+      return new URL(`https://${url}`).href;
+    }
+  };
+
   return (
     <div className="space-y-6 relative">
-      <div className="sticky top-0 z-20 flex justify-center w-full pointer-events-none mb-4 -mt-4">
+      <div className="sticky top-4 z-20 flex justify-center w-full pointer-events-none mb-4 -mt-4">
         <Card className="flex items-center gap-3 px-4 py-1.5 shadow-lg bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60 pointer-events-auto border-primary/20">
-          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">Join Code</span>
+          <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest">
+            Join Code
+          </span>
           <code className="text-sm font-mono font-bold px-2 py-0.5 rounded bg-muted">
             {team.join_code}
           </code>
@@ -129,7 +192,8 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
             <DialogHeader>
               <DialogTitle>Leave Team</DialogTitle>
               <DialogDescription>
-                Are you sure you want to leave {team.name}? You'll need a join code to rejoin.
+                Are you sure you want to leave {team.name}? You'll need a join
+                code to rejoin.
               </DialogDescription>
             </DialogHeader>
             {error && (
@@ -143,7 +207,11 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
               >
                 Cancel
               </Button>
-              <Button variant="destructive" onClick={handleLeaveTeam} disabled={loading}>
+              <Button
+                variant="destructive"
+                onClick={handleLeaveTeam}
+                disabled={loading}
+              >
                 {loading ? "Leaving..." : "Leave Team"}
               </Button>
             </DialogFooter>
@@ -154,21 +222,29 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="flex items-center px-4 py-3">
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">Total Submissions:</span>
+            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+              Total Submissions:
+            </span>
             <span className="text-xl font-bold">{team.submissions_count}</span>
           </div>
         </Card>
 
         <Card className="flex items-center px-4 py-3">
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">Best Score:</span>
-            <span className="text-xl font-bold">{team.best_score.toFixed(2)}</span>
+            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+              Best Score:
+            </span>
+            <span className="text-xl font-bold">
+              {team.best_score.toFixed(2)}
+            </span>
           </div>
         </Card>
 
         <Card className="flex items-center px-4 py-3">
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">Team Members:</span>
+            <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
+              Team Members:
+            </span>
             <span className="text-xl font-bold">{members.length}</span>
             {members.length >= 4 && (
               <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest ml-1">
@@ -220,6 +296,81 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
           </Table>
         </CardContent>
       </Card>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        {/* Repo Link - 1/3 */}
+        <Card className="md:col-span-1">
+          <CardHeader>
+            <CardTitle className="text-base flex items-center gap-2">
+              <Github className="h-4 w-4" />
+              Repository
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Link your team's GitHub repository
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="repo-url" className="text-xs">
+                GitHub Repo URL
+              </Label>
+              <div className="flex gap-2">
+                <Input
+                  id="repo-url"
+                  placeholder="https://github.com/..."
+                  value={repoUrl}
+                  onChange={(e) => setRepoUrl(e.target.value)}
+                  className="text-sm"
+                />
+                <Button
+                  size="icon"
+                  onClick={handleUpdateRepo}
+                  disabled={
+                    updatingRepo || repoUrl === (team.github_repo_link || "")
+                  }
+                >
+                  {updatingRepo ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Check className="h-4 w-4" />
+                  )}
+                </Button>
+              </div>
+            </div>
+            {team.github_repo_link && (
+              <Button variant="outline" className="w-full text-xs" asChild>
+                <a
+                  href={normalizeUrl(team.github_repo_link)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center justify-center gap-2"
+                >
+                  View Repository <ExternalLink className="h-3 w-3" />
+                </a>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Submissions History - 2/3 */}
+        <Card className="md:col-span-2">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              <History className="h-5 w-5" />
+              Submissions History
+            </CardTitle>
+            <CardDescription>
+              Track your team's submission progress
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="h-[200px] flex flex-col items-center justify-center border-2 border-dashed rounded-lg bg-muted/50 text-muted-foreground font-medium">
+              <History className="h-8 w-8 mb-2 opacity-20" />
+              <p>No submissions recorded yet</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
