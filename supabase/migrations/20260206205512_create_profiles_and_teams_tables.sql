@@ -145,6 +145,49 @@ $$ LANGUAGE plpgsql SECURITY DEFINER;
 -- Ensure authenticated users can call the function
 GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
 
+-- Securely kick a member from a team (team leader only)
+CREATE OR REPLACE FUNCTION public.kick_member(member_id UUID)
+RETURNS VOID AS $$
+DECLARE
+    leader_team_id UUID;
+    member_team_id UUID;
+    leader_creator_id UUID;
+BEGIN
+    -- Get the leader's team and verify they are the creator
+    SELECT team_id INTO leader_team_id FROM public.profiles WHERE id = auth.uid();
+    
+    IF leader_team_id IS NULL THEN
+        RAISE EXCEPTION 'You are not in a team';
+    END IF;
+
+    -- Verify the leader is the creator of their team
+    SELECT creator_id INTO leader_creator_id FROM public.teams WHERE id = leader_team_id;
+    
+    IF leader_creator_id != auth.uid() THEN
+        RAISE EXCEPTION 'Only the team leader can kick members';
+    END IF;
+
+    -- Get the member's team
+    SELECT team_id INTO member_team_id FROM public.profiles WHERE id = member_id;
+
+    -- Verify the member is in the same team
+    IF member_team_id != leader_team_id THEN
+        RAISE EXCEPTION 'Member is not in your team';
+    END IF;
+
+    -- Prevent kicking yourself
+    IF member_id = auth.uid() THEN
+        RAISE EXCEPTION 'Cannot kick yourself. Use leave team instead.';
+    END IF;
+
+    -- Remove the member from the team
+    UPDATE public.profiles SET team_id = NULL WHERE id = member_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Ensure authenticated users can call the function
+GRANT EXECUTE ON FUNCTION public.kick_member(UUID) TO authenticated;
+
 -------------------------------
 -- RLS
 -------------------------------
@@ -158,6 +201,16 @@ SELECT USING (true);
 
 CREATE POLICY "Users can update own profile" ON public.profiles FOR
 UPDATE USING (auth.uid () = id);
+
+CREATE POLICY "Team leader can update member profiles" ON public.profiles FOR
+UPDATE USING (
+    EXISTS (
+        SELECT 1
+        FROM public.teams t
+        WHERE t.id = profiles.team_id
+        AND t.creator_id = auth.uid()
+    )
+);
 
 -- Teams: Strictly private - only members and creators can see
 CREATE POLICY "Team members and creator can view their team" ON public.teams FOR
