@@ -1,0 +1,9 @@
+services:
+  dq-backend:
+    container_name: dq-backend
+    build:
+      context: .
+    ports:
+      - 8000:8000
+    env_file:
+      - .env

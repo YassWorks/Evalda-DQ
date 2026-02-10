@@ -134,3 +134,4 @@ dmypy.json
 Thumbs.db
 
 uv.lock
+pyproject.toml
