@@ -77,6 +77,7 @@ CREATE TRIGGER on_auth_user_created
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_new_user();
 
+
 -- Securely join a team using a code without exposing the whole table
 CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
 RETURNS VOID AS $$
@@ -105,8 +106,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Ensure authenticated users can call the function
-GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
+
 -- Securely leave a team with ownership transfer or cleanup
 CREATE OR REPLACE FUNCTION public.leave_team()
 RETURNS VOID AS $$
@@ -142,8 +142,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Ensure authenticated users can call the function
-GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
 
 -- Securely kick a member from a team (team leader only)
 CREATE OR REPLACE FUNCTION public.kick_member(member_id UUID)
@@ -184,9 +182,6 @@ BEGIN
     UPDATE public.profiles SET team_id = NULL WHERE id = member_id;
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
-
--- Ensure authenticated users can call the function
-GRANT EXECUTE ON FUNCTION public.kick_member(UUID) TO authenticated;
 
 -------------------------------
 -- RLS
@@ -248,6 +243,15 @@ UPDATE USING (
 -------------------------------
 -- Permissions
 -------------------------------
+
+-- Functions
+GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.kick_member(UUID) TO authenticated;
+
+-- Tables
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO service_role;
