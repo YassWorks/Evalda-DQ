@@ -77,13 +77,13 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
           <Github className="h-4 w-4" />
           Repository
         </CardTitle>
-        <CardDescription className="text-xs">
+        <CardDescription>
           Link your team's GitHub repository
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="repo-url" className="text-xs">
+          <Label htmlFor="repo-url">
             GitHub Repo URL
           </Label>
           <div className="flex gap-2">
