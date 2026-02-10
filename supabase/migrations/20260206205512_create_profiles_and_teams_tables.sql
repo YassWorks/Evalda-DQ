@@ -7,11 +7,19 @@ DROP TABLE IF EXISTS public.teams;
 
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 
+DROP TRIGGER IF EXISTS protect_role_on_update ON public.profiles;
+
+DROP TRIGGER IF EXISTS enforce_default_role_on_insert ON public.profiles;
+
 DROP FUNCTION IF EXISTS public.handle_new_user ();
 
 DROP FUNCTION IF EXISTS public.handle_updated_at ();
 
 DROP FUNCTION IF EXISTS public.is_admin ();
+
+DROP FUNCTION IF EXISTS public.protect_role_on_update ();
+
+DROP FUNCTION IF EXISTS public.enforce_default_role_on_insert ();
 
 DROP TYPE IF EXISTS public.user_role;
 
@@ -98,6 +106,55 @@ BEGIN
     );
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Protect role column: block role changes unless caller is admin or service_role
+CREATE OR REPLACE FUNCTION public.protect_role_on_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- If role isn't changing, allow the update
+    IF NEW.role = OLD.role THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow service_role (backend/admin SDK) to change roles
+    IF current_setting('role', true) = 'service_role' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow existing admins to change roles
+    IF public.is_admin() THEN
+        RETURN NEW;
+    END IF;
+
+    -- Block everyone else
+    RAISE EXCEPTION 'Only admins can change user roles';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER protect_role_on_update
+    BEFORE UPDATE ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.protect_role_on_update();
+
+-- Defense-in-depth: force role = 'user' for non-service-role inserts
+CREATE OR REPLACE FUNCTION public.enforce_default_role_on_insert()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- Allow service_role to set any role
+    IF current_setting('role', true) = 'service_role' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Force role to 'user' for everyone else
+    NEW.role := 'user';
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER enforce_default_role_on_insert
+    BEFORE INSERT ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.enforce_default_role_on_insert();
 
 -- Securely join a team using a code without exposing the whole table
 CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
@@ -216,17 +273,38 @@ CREATE POLICY "Public profiles are viewable by everyone" ON public.profiles FOR
 SELECT USING (true);
 
 CREATE POLICY "Users can update own profile" ON public.profiles FOR
-UPDATE USING (auth.uid () = id);
+UPDATE
+    USING (auth.uid () = id)
+    WITH CHECK (
+        auth.uid () = id
+        AND (
+            role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+            OR public.is_admin()
+        )
+    );
 
 CREATE POLICY "Team leader can update member profiles" ON public.profiles FOR
-UPDATE USING (
-    EXISTS (
-        SELECT 1
-        FROM public.teams t
-        WHERE t.id = profiles.team_id
-        AND t.creator_id = auth.uid()
+UPDATE
+    USING (
+        EXISTS (
+            SELECT 1
+            FROM public.teams t
+            WHERE t.id = profiles.team_id
+            AND t.creator_id = auth.uid()
+        )
     )
-);
+    WITH CHECK (
+        EXISTS (
+            SELECT 1
+            FROM public.teams t
+            WHERE t.id = profiles.team_id
+            AND t.creator_id = auth.uid()
+        )
+        AND (
+            role = (SELECT p.role FROM public.profiles p WHERE p.id = profiles.id)
+            OR public.is_admin()
+        )
+    );
 
 CREATE POLICY "Admins have full access to profiles" ON public.profiles
     FOR ALL
@@ -277,6 +355,10 @@ CREATE POLICY "Admins have full access to teams" ON public.teams
 
 -- Functions
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.protect_role_on_update() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.enforce_default_role_on_insert() TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
 
