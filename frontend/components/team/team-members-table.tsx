@@ -20,15 +20,10 @@ import {
 } from "@/components/ui/table";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
-
-interface Member {
-  id: string;
-  email: string;
-  created_at: string;
-}
+import type { TeamMember } from "@/lib/types";
 
 interface TeamMembersTableProps {
-  members: Member[];
+  members: TeamMember[];
   currentUserId: string;
   creatorId: string;
 }

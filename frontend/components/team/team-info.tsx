@@ -7,27 +7,11 @@ import { TeamStats } from "@/components/team/team-stats";
 import { TeamMembersTable } from "@/components/team/team-members-table";
 import { TeamRepoLink } from "@/components/team/team-repo-link";
 import { TeamSubmissionsHistory } from "@/components/team/team-submissions-history";
-
-interface Team {
-  id: string;
-  name: string;
-  join_code: string;
-  submissions_count: number;
-  best_score: number;
-  creator_id: string;
-  github_repo_link: string | null;
-  created_at: string;
-}
-
-interface Member {
-  id: string;
-  email: string;
-  created_at: string;
-}
+import type { Team, TeamMember } from "@/lib/types";
 
 interface TeamInfoProps {
   team: Team | null;
-  members: Member[];
+  members: TeamMember[];
   currentUserId: string;
 }
 

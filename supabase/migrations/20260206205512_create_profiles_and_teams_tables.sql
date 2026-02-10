@@ -11,6 +11,15 @@ DROP FUNCTION IF EXISTS public.handle_new_user ();
 
 DROP FUNCTION IF EXISTS public.handle_updated_at ();
 
+DROP FUNCTION IF EXISTS public.is_admin ();
+
+DROP TYPE IF EXISTS public.user_role;
+
+-------------------------------
+-- Types
+-------------------------------
+CREATE TYPE public.user_role AS ENUM ('user', 'admin');
+
 -------------------------------
 -- Tables
 -------------------------------
@@ -30,6 +39,7 @@ CREATE TABLE public.profiles (
     id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
     team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
     email TEXT NOT NULL,
+    role public.user_role NOT NULL DEFAULT 'user',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -77,6 +87,17 @@ CREATE TRIGGER on_auth_user_created
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_new_user();
 
+
+-- Check if the current user is an admin
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role = 'admin'
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -- Securely join a team using a code without exposing the whole table
 CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
@@ -207,6 +228,11 @@ UPDATE USING (
     )
 );
 
+CREATE POLICY "Admins have full access to profiles" ON public.profiles
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
 -- Teams: Strictly private - only members and creators can see
 CREATE POLICY "Team members and creator can view their team" ON public.teams FOR
 SELECT USING (
@@ -240,11 +266,18 @@ UPDATE USING (
     )
 );
 
+CREATE POLICY "Admins have full access to teams" ON public.teams
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
 -------------------------------
 -- Permissions
 -------------------------------
 
 -- Functions
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
 GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
