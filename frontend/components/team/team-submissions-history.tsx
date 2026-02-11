@@ -16,7 +16,7 @@ export function TeamSubmissionsHistory() {
           Submissions History
         </CardTitle>
         <CardDescription>
-          Track your team's submission progress
+          Track your team&apos;s submission progress
         </CardDescription>
       </CardHeader>
       <CardContent>

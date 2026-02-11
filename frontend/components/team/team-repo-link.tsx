@@ -24,7 +24,7 @@ interface TeamRepoLinkProps {
 export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
   const [repoUrl, setRepoUrl] = useState(currentRepoLink || "");
   const [updatingRepo, setUpdatingRepo] = useState(false);
-  const [error, setError] = useState("");
+
   const router = useRouter();
 
   const isValidGithubUrl = (url: string): boolean => {
@@ -50,7 +50,7 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
     }
 
     setUpdatingRepo(true);
-    setError("");
+
     const supabase = createClient();
 
     const { error: updateError } = await supabase
@@ -59,7 +59,7 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
       .eq("id", teamId);
 
     if (updateError) {
-      setError("Failed to update repo link: " + updateError.message);
+
       toast.error("Failed to update", {
         description: updateError.message,
       });
@@ -78,7 +78,7 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
           Repository
         </CardTitle>
         <CardDescription>
-          Link your team's GitHub repository
+          Link your team&apos;s GitHub repository
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

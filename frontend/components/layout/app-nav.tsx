@@ -1,7 +1,58 @@
-import { AuthButton } from "@/components/auth-button";
+import { AuthButton, TeamDashboardButton, AuthLogoutButton } from "@/components/auth-button";
 import { ThemeSwitcher } from "@/components/theme-switcher";
 import Link from "next/link";
 import { Suspense } from "react";
+import { createClient } from "@/lib/supabase/server";
+import { Button } from "@/components/ui/button";
+
+async function AdminButton() {
+  const supabase = await createClient();
+  
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  
+  if (profile?.role !== "admin") return null;
+
+  return (
+    <Button asChild size="sm" variant={"outline"}>
+      <Link href="/admin">Admin Dashboard</Link>
+    </Button>
+  );
+}
+
+async function AuthenticatedButtons() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const user = data?.claims;
+
+  if (!user) {
+    return <AuthButton />;
+  }
+
+  return (
+    <>
+      <ThemeSwitcher />
+      <Suspense fallback={null}>
+        <AdminButton />
+      </Suspense>
+      <Suspense>
+        <TeamDashboardButton />
+      </Suspense>
+      <Suspense>
+        <AuthLogoutButton />
+      </Suspense>
+    </>
+  );
+}
 
 export function AppNav({ showHomeLink = true }: { showHomeLink?: boolean }) {
   return (
@@ -15,9 +66,8 @@ export function AppNav({ showHomeLink = true }: { showHomeLink?: boolean }) {
           )}
         </div>
         <div className="flex items-center gap-4">
-          <ThemeSwitcher />
           <Suspense>
-            <AuthButton />
+            <AuthenticatedButtons />
           </Suspense>
         </div>
       </div>

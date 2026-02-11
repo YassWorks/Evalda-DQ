@@ -66,6 +66,11 @@ WITH
         AND user_id = auth.uid ()
     );
 
+CREATE POLICY "Admins have full access to submissions" ON public.submissions
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
 -------------------------------
 -- Permissions
 -------------------------------

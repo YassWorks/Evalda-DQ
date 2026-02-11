@@ -11,8 +11,8 @@ class SubmissionStatus(str, Enum):
 
 class Submission(BaseModel):
     id: str
-    user_id: int
-    team_id: int
+    user_id: str
+    team_id: str | None
     s3_key: str
     status: SubmissionStatus = SubmissionStatus.PENDING
     score: float

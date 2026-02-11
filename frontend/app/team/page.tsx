@@ -29,7 +29,7 @@ export default async function TeamPage() {
 
     const { data: members } = await supabase
       .from("profiles")
-      .select("id, email, created_at")
+      .select("id, email, role, created_at")
       .eq("team_id", profile.team_id)
       .order("created_at", { ascending: true });
 

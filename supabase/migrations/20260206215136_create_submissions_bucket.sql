@@ -51,3 +51,15 @@ UPDATE USING (
         AND team_id IS NOT NULL
     )
 );
+
+-- Admins have full access to submission files
+CREATE POLICY "Admins have full access to submission files" ON storage.objects
+    FOR ALL
+    USING (
+        bucket_id = 'submissions'
+        AND public.is_admin()
+    )
+    WITH CHECK (
+        bucket_id = 'submissions'
+        AND public.is_admin()
+    );

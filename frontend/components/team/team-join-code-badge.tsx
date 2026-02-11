@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Copy, Check } from "lucide-react";
+import { Copy } from "lucide-react";
 
 interface TeamJoinCodeBadgeProps {
   joinCode: string;
