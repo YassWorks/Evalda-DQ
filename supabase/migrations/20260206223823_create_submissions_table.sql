@@ -19,7 +19,10 @@ CREATE TABLE public.submissions (
     team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
     s3_key TEXT NOT NULL,
     status public.submission_status NOT NULL DEFAULT 'pending',
-    score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    size DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    latency DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    accuracy DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    final_score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 

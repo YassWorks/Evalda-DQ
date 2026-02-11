@@ -36,6 +36,9 @@ export interface Submission {
   team_id: string | null;
   s3_key: string;
   status: SubmissionStatus;
-  score: number;
+  size: number;
+  latency: number;
+  accuracy: number;
+  final_score: number;
   created_at: string;
 }
