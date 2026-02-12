@@ -41,6 +41,9 @@ async function AuthenticatedButtons() {
   return (
     <>
       <ThemeSwitcher />
+      <Button asChild size="sm" variant={"outline"}>
+        <Link href="/leaderboard">Leaderboard</Link>
+      </Button>
       <Suspense fallback={null}>
         <AdminButton />
       </Suspense>
