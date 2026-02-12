@@ -1,10 +1,6 @@
-from fastapi import APIRouter, Depends
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException
 from app.src.auth.rules import get_current_user
-from app.src.services.stream_service import (
-    stream_verdict_updates,
-    verify_submission_access,
-)
+from app.src.db.client import db
 from app.utils.logger import get_logger
 
 router = APIRouter(prefix="/verdict", tags=["Verdict"])
@@ -16,8 +12,8 @@ logger = get_logger(__name__)
 @router.get("/stream/{submission_id}")
 def stream_verdict(submission_id: str, current_user=Depends(get_current_user)):
     """Streams real-time verdict updates for a specific submission."""
-    verify_submission_access(submission_id, current_user.id)
-    return StreamingResponse(
-        stream_verdict_updates(submission_id),
-        media_type="text/event-stream",
-    )
+    # todo:
+    # 0- verify that the submission belongs to the current user or their team -> if not, return 403 Forbidden
+    # 1- subscribe to the Redis channel for this submission's verdict updates
+    # 2- stream the updates to the client as they come in from the worker
+    ...

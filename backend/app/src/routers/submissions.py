@@ -1,7 +1,6 @@
-from fastapi import APIRouter, Depends, File, UploadFile
+from fastapi import APIRouter, Depends, HTTPException
 from app.src.auth.rules import get_current_team_for_user, get_current_user
 from app.src.db.client import db
-from app.src.services.submissions_service import submit_solution_flow
 from app.utils.logger import get_logger
 
 router = APIRouter(prefix="/submissions", tags=["Submissions"])
@@ -28,11 +27,14 @@ def get_team_sub(current_team=Depends(get_current_team_for_user)):
 
 
 @router.post("/submit")
-def submit_solution(
-    file: UploadFile = File(...),
-    current_user=Depends(get_current_user),
-    current_team=Depends(get_current_team_for_user),
-):
+def submit_solution(current_user=Depends(get_current_user)):
     """Endpoint for users to submit their solutions for evaluation."""
-    submission_id = submit_solution_flow(current_user.id, current_team, file)
-    return {"submission_id": submission_id}
+    ...
+    # todo:
+    # 0- create a new submission record in the database with status "pending"
+    # 1- get the .zip file from the request
+    # 2- simple check if it's a .zip file (refuse early if not -> update status to "rejected")
+    # 3- store the file in the submissions bucket in Supabase Storage
+    # 4- update the submission record with the S3 key and set status to "processing"
+    # 5- push the submission id to the redis queue for processing by the worker (celery)
+    # 6- return the submission id to the user for tracking

@@ -52,29 +52,4 @@ async def get_current_team_for_user(
         .data.get("team_id")
     )
 
-    return team_id
-
-
-async def get_current_user_role(
-    authorization: Annotated[str | None, Header()] = None,
-):
-    """
-    1. Grabs the 'Authorization' header (Bearer <token>).
-    2. Sends it to Supabase Auth to verify validity.
-    3. Returns the user's role if valid, crashes if not.
-    """
-    if not authorization:
-        raise HTTPException(status_code=401, detail="Missing Authorization Header")
-
-    user = await get_current_user(authorization)
-
-    role = (
-        db.table("profiles")
-        .select("role")
-        .eq("id", user.id)
-        .single()
-        .execute()
-        .data.get("role")
-    )
-
-    return role
+    ...
