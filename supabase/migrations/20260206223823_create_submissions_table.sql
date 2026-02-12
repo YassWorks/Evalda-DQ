@@ -54,21 +54,10 @@ SELECT USING (
     )
 );
 
--- Team members can create submissions for their team
-CREATE POLICY "Team members can create team submissions" ON public.submissions FOR
-INSERT
-WITH
-    CHECK (
-        auth.role () = 'authenticated'
-        AND team_id = (
-            SELECT team_id
-            FROM public.profiles
-            WHERE id = auth.uid ()
-            AND team_id IS NOT NULL
-        )
-        AND user_id = auth.uid ()
-    );
+-- Users can't update or delete submissions, only view them
+-- This will allow us to manage submissions cleanly from the backend.
 
+-- Note to self: is_admin() still counts as `authenticated` role so even admins are blocked this way.
 CREATE POLICY "Admins have full access to submissions" ON public.submissions
     FOR ALL
     USING (public.is_admin())
@@ -77,6 +66,6 @@ CREATE POLICY "Admins have full access to submissions" ON public.submissions
 -------------------------------
 -- Permissions
 -------------------------------
-GRANT SELECT, INSERT ON public.submissions TO authenticated;
+GRANT SELECT ON public.submissions TO authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO service_role;
