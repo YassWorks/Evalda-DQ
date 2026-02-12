@@ -11,6 +11,9 @@ from app.src.services.security_service import SecurityService, SecurityCheckErro
 logger = get_logger(__name__)
 
 
+queue = []  # placeholder for testing
+
+
 class SubmissionsService:
 
     def __init__(self, db: Client, security_service: SecurityService):
@@ -20,19 +23,30 @@ class SubmissionsService:
     async def handle_submission(self, current_user, file):
         """
         Orchestrate the submission flow.
+        1- get the file and ensure it's secure (sandboxed checks)
+        2- store the file in storage
+        3
         """
-        logger.info(f"[SUBMISSION] Starting handle_submission for user: {current_user.id}")
+        logger.info(
+            f"[SUBMISSION] Starting handle_submission for user: {current_user.id}"
+        )
 
         extension = Path(file.filename).suffix
         if extension != ".zip":
-            logger.warning(f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}")
+            logger.warning(
+                f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}"
+            )
             raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
 
         try:
             sub_id = await self.create_starter_submission_record(current_user)
-            logger.info(f"[SUBMISSION] Created record: {sub_id} for user {current_user.id}")
+            logger.info(
+                f"[SUBMISSION] Created record: {sub_id} for user {current_user.id}"
+            )
         except Exception as e:
-            logger.error(f"[SUBMISSION] Failed to create record for user {current_user.id}: {e}")
+            logger.error(
+                f"[SUBMISSION] Failed to create record for user {current_user.id}: {e}"
+            )
             raise HTTPException(500, "Could not create submission record.")
 
         try:
@@ -57,7 +71,9 @@ class SubmissionsService:
             self.mark_as_rejected(sub_id)
             raise e
         except Exception as e:
-            logger.error(f"[{sub_id}] Unexpected error during processing: {e}", exc_info=True)
+            logger.error(
+                f"[{sub_id}] Unexpected error during processing: {e}", exc_info=True
+            )
             self.mark_as_rejected(sub_id)
             raise HTTPException(500, "Processing failed.")
 
@@ -81,14 +97,27 @@ class SubmissionsService:
         return response.data["id"]
 
     async def store_file(self, file, sub_id, current_user):
-        file.file.seek(0)
-        file_content = await file.file.read()
+        await file.seek(0)
+        total_size = 0
+        file_content = bytearray()
+
+        while True:
+            chunk = await file.read(settings.CHUNK_SIZE)
+            if not chunk:
+                break
+            total_size += len(chunk)
+            if total_size > settings.MAX_UPLOAD_SIZE:
+                raise HTTPException(413, "File size exceeds limit.")
+            file_content.extend(chunk)
+
         team_id = await self.get_team_id(current_user)
         path = f"submissions/{team_id}/{sub_id}.zip"
-        
-        logger.debug(f"[{sub_id}] Uploading to bucket '{settings.SUBMISSIONS_BUCKET_NAME}' path: {path}")
+
+        logger.debug(
+            f"[{sub_id}] Uploading to bucket '{settings.SUBMISSIONS_BUCKET_NAME}' path: {path}"
+        )
         self.db.storage.from_(settings.SUBMISSIONS_BUCKET_NAME).upload(
-            path, file_content, content_type="application/zip"
+            path, bytes(file_content), content_type="application/zip"
         )
         logger.info(f"[{sub_id}] Successfully uploaded to storage.")
 
@@ -103,7 +132,9 @@ class SubmissionsService:
             .data["team_id"]
         )
 
-    async def push_to_queue(self, current_user, sub_id): ...
+    async def push_to_queue(self, current_user, sub_id):
+        queue.append({"submission_id": sub_id, "user_id": current_user.id})
+        logger.debug(f"[{sub_id}] Current queue length: {len(queue)}")
 
 
 def get_db():

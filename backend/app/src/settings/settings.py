@@ -15,13 +15,16 @@ class Settings:
     SUBMISSIONS_BUCKET_NAME = os.getenv("SUBMISSIONS_BUCKET_NAME", "submissions")
     SIGNED_URL_EXPIRATION = int(os.getenv("SIGNED_URL_EXPIRATION", 500))
 
-    # sandbox security settings (file upload checks)
+    # --- sandbox settings ---
     SANDBOX_IMAGE_NAME = os.getenv("SANDBOX_IMAGE_NAME", "dqjudge-verify")
     SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "30"))
     SANDBOX_MEM_LIMIT = os.getenv("SANDBOX_MEM_LIMIT", "128m")
     SANDBOX_CPU_QUOTA = int(os.getenv("SANDBOX_CPU_QUOTA", "50000"))  # half a core
 
-    MAX_UPLOAD_SIZE = 50 * 1024 * 1024  # 50 mb
+    # 100ms (docker default)
+    CONTAINER_CPU_PERIOD = 100_000
+
+    MAX_UPLOAD_SIZE = 50 * 1024 * 1024  # --> 50 mb
     CHUNK_SIZE = 1024 * 1024
 
 

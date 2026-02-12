@@ -3,15 +3,11 @@ import os
 import sys
 import zipfile
 
-# 1. Zip Bomb Limits
-MAX_COMPRESSION_RATIO = 100  # Max ratio (1MB compressed -> 100MB uncompressed)
-MAX_UNCOMPRESSED_SIZE = 500 * 1024 * 1024  # 500 MB Total Extracted Size
+MAX_COMPRESSION_RATIO = 100  # -> max ratio
+MAX_UNCOMPRESSED_SIZE = 500 * 1024 * 1024  # 500 mb
 
-# 2. File Type Whitelists
-# Text files: We will scan these for binary data (null bytes)
 TEXT_EXTENSIONS = {".py", ".txt", ".json", ".md", ".csv"}
 
-# ML Model files: Allowed to be binary, but verified by extension
 MODEL_EXTENSIONS = {
     ".joblib",
     ".onnx",
@@ -39,7 +35,7 @@ def fail(reason: str):
     report = {"passed": False, "reason": reason}
     with open("/tmp/result.json", "w") as f:
         json.dump(report, f)
-    # Print to stderr so it shows up in Docker logs
+    # Use stderr so failure reason appears in container logs.
     print(f"[SECURITY FAIL] {reason}", file=sys.stderr)
     sys.exit(1)
 
@@ -67,8 +63,8 @@ def check_outer_magic_bytes(file_path: str):
 
 def check_inner_file_is_text(zf: zipfile.ZipFile, info: zipfile.ZipInfo):
     """
-    Ensure a file named .py or .txt is actually text, not a renamed binary.
-    We read the first 1KB and check for Null bytes.
+    Ensure text files are not renamed binaries.
+    Read the first 1 KB and reject null bytes.
     """
     try:
         with zf.open(info) as f:
@@ -98,29 +94,26 @@ def validate_submission(file_path: str):
             for info in zf.infolist():
                 filename = info.filename
 
-                # --- 1. Directory & Path Traversal Check ---
+                # 1) Directory and path traversal checks
                 if info.is_dir():
-                    continue  # Ignore folders, but ensure they aren't malicious paths below
+                    continue
 
-                # Check for absolute paths or traversal (../)
                 if filename.startswith("/") or ".." in filename:
                     fail(f"Path traversal attempt detected: '{filename}'")
 
-                # Check for hidden files (.git, .env, __pycache__)
-                # Split path to check every folder in the tree
                 path_parts = filename.split("/")
                 for part in path_parts:
                     if part.startswith(".") and part not in [".", ".."]:
                         fail(f"Hidden file/directory detected: '{filename}'")
 
-                # --- 2. Zip Bomb Check ---
+                # 2) Zip bomb checks
                 total_uncompressed += info.file_size
                 if total_uncompressed > MAX_UNCOMPRESSED_SIZE:
                     fail(
                         f"Total uncompressed size exceeds limit ({MAX_UNCOMPRESSED_SIZE/1024/1024}MB). Possible Zip Bomb."
                     )
 
-                # Compression ratio check (only if file is > 1KB to avoid false positives on empty files)
+                # Compression ratio check for files larger than 1 KB.
                 if info.compress_size > 0 and info.file_size > 1024:
                     ratio = info.file_size / info.compress_size
                     if ratio > MAX_COMPRESSION_RATIO:
@@ -128,15 +121,14 @@ def validate_submission(file_path: str):
                             f"High compression ratio ({int(ratio)}x) detected in '{filename}'. Possible Zip Bomb."
                         )
 
-                # --- 3. Symlink Check ---
-                # Upper 16 bits of external_attr hold the Unix file mode. 0xA000 is S_IFLNK.
+                # 3) Symlink check
+                # In Unix mode bits, 0xA000 marks a symlink.
                 if (info.external_attr >> 16) & 0xA000 == 0xA000:
                     fail(
                         f"Symbolic link detected: '{filename}'. Symlinks are forbidden."
                     )
 
-                # --- 4. Content Whitelist & Structure ---
-                # Verify root level files only (no nested folders allowed for code)
+                # 4) Allowed structure and extensions
                 if "/" in filename:
                     fail(
                         f"Nested directory structures are not allowed. File '{filename}' must be at root."
@@ -148,11 +140,11 @@ def validate_submission(file_path: str):
                 if ext not in ALLOWED_EXTENSIONS:
                     fail(f"File extension '{ext}' is not allowed in '{filename}'.")
 
-                # --- 5. Inner Magic Byte Check (The "No Renamed Binaries" rule) ---
+                # 5) Text content validation
                 if ext in TEXT_EXTENSIONS:
                     check_inner_file_is_text(zf, info)
 
-                # Track requirements
+                # Required project files and single model file
                 if filename in REQUIRED_FILES:
                     found_files.add(filename)
                 elif filename.startswith(MODEL_PREFIX):
@@ -160,7 +152,7 @@ def validate_submission(file_path: str):
                         fail("Multiple model files found. Only one model is allowed.")
                     found_model = True
 
-            # --- 6. Final Structure Validation ---
+            # 6) Final validation
             missing = REQUIRED_FILES - found_files
             if missing:
                 fail(f"Missing required files: {', '.join(missing)}")
