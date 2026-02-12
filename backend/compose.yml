@@ -7,3 +7,10 @@ services:
       - 8000:8000
     env_file:
       - .env
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - submission_vault:/app/shared_temp
+
+volumes:
+  submission_vault:
+    name: submission_vault

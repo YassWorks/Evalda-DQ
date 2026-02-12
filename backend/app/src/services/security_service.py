@@ -1,6 +1,5 @@
 import asyncio
 import shutil
-import tempfile
 from pathlib import Path
 
 import docker
@@ -42,8 +41,12 @@ class SecurityService:
 
     async def handle_upload_stream(self, file: UploadFile, sub_id: str) -> Path:
         """Streams upload to disk. Returns path to the FILE."""
-        tmp_dir = tempfile.mkdtemp(prefix="dqjudge_verify_")
-        tmp_path = Path(tmp_dir) / "submission.zip"
+        shared_root = Path(settings.SHARED_VOL_MOUNT_POINT)
+        submission_dir = shared_root / sub_id
+        tmp_path = submission_dir / "submission.zip"
+
+        submission_dir.mkdir(parents=True, exist_ok=True)
+        await file.seek(0)
 
         try:
             with open(tmp_path, "wb") as buffer:
@@ -60,29 +63,28 @@ class SecurityService:
             logger.info(f"[{sub_id}] Buffered {total_size} bytes")
             return tmp_path
         except Exception as e:
-            shutil.rmtree(tmp_dir, ignore_errors=True)
+            shutil.rmtree(submission_dir, ignore_errors=True)
             raise e
 
     async def run_security_checks(self, file: UploadFile, sub_id: str):
         self._ensure_image()
 
         tmp_path = None
-        tmp_dir = None
+        submission_dir = None
         container = None
 
         try:
             tmp_path = await self.handle_upload_stream(file, sub_id)
 
-            tmp_dir = str(tmp_path.parent)
+            submission_dir = tmp_path.parent
 
-            container_input_path = "/input.zip"
+            container_input_path = f"/sandbox_input/{sub_id}/submission.zip"
 
             # wrap the blocking Docker call in a thread with a timeout
             try:
                 container = await asyncio.wait_for(
                     asyncio.to_thread(
                         self._run_container_blocking,
-                        host_path=str(tmp_path),
                         container_path=container_input_path,
                         sub_id=sub_id,
                     ),
@@ -108,9 +110,9 @@ class SecurityService:
             logger.error(f"[{sub_id}] Error: {exc}", exc_info=True)
             raise HTTPException(500, "Security check failed internal processing.")
         finally:
-            self._cleanup(container, tmp_dir, sub_id)
+            self._cleanup(container, submission_dir, sub_id)
 
-    def _run_container_blocking(self, host_path: str, container_path: str, sub_id: str):
+    def _run_container_blocking(self, container_path: str, sub_id: str):
         """
         Runs Docker container and blocks until it finishes.
         """
@@ -127,7 +129,7 @@ class SecurityService:
             pids_limit=64,
             tmpfs={"/tmp": "size=10M,noexec,nosuid,nodev"},
             volumes={
-                host_path: {"bind": container_path, "mode": "ro"},
+                settings.SHARED_VOL_NAME: {"bind": "/sandbox_input", "mode": "ro"},
             },
             cap_drop=["ALL"],
             security_opt=["no-new-privileges"],
@@ -145,16 +147,16 @@ class SecurityService:
         return "Validation failed (Unknown reason)"
 
     @staticmethod
-    def _cleanup(container, tmp_dir: str | None, sub_id: str):
+    def _cleanup(container, submission_dir: Path | None, sub_id: str):
         if container:
             try:
                 container.remove(force=True)
             except Exception:
                 pass
 
-        if tmp_dir:
+        if submission_dir:
             try:
-                shutil.rmtree(tmp_dir, ignore_errors=True)
-                logger.debug(f"[{sub_id}] Cleaned up temp dir {tmp_dir}")
+                shutil.rmtree(submission_dir, ignore_errors=True)
+                logger.debug(f"[{sub_id}] Cleaned up temp dir {submission_dir}")
             except Exception as e:
                 logger.error(f"[{sub_id}] Failed to cleanup temp dir: {e}")
