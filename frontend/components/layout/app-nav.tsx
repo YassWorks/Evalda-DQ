@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { createClient } from "@/lib/supabase/server";
 import { Button } from "@/components/ui/button";
+import { isLeaderboardVisible } from "@/lib/competition";
 
 async function AdminButton() {
   const supabase = await createClient();
@@ -41,9 +42,11 @@ async function AuthenticatedButtons() {
   return (
     <>
       <ThemeSwitcher />
-      <Button asChild size="sm" variant={"outline"}>
-        <Link href="/leaderboard">Leaderboard</Link>
-      </Button>
+      {isLeaderboardVisible() && (
+        <Button asChild size="sm" variant={"outline"}>
+          <Link href="/leaderboard">Leaderboard</Link>
+        </Button>
+      )}
       <Suspense fallback={null}>
         <AdminButton />
       </Suspense>
