@@ -3,7 +3,7 @@ import shutil
 from pathlib import Path
 
 import docker
-from docker.errors import ImageNotFound
+from docker.errors import DockerException, ImageNotFound
 from fastapi import HTTPException, UploadFile
 
 from app.utils.logger import get_logger
@@ -38,6 +38,12 @@ class SecurityService:
             self.client.images.build(
                 path=str(sandbox_dir), tag=settings.SANDBOX_IMAGE_NAME, rm=True
             )
+        except DockerException as exc:
+            logger.error(f"Docker daemon unavailable for sandbox checks: {exc}")
+            raise HTTPException(
+                status_code=503,
+                detail="Sandbox service is unavailable. Backend cannot access Docker daemon.",
+            )
 
     async def handle_upload_stream(self, file: UploadFile, sub_id: str) -> Path:
         """Streams upload to disk. Returns path to the FILE."""
@@ -45,7 +51,16 @@ class SecurityService:
         submission_dir = shared_root / sub_id
         tmp_path = submission_dir / "submission.zip"
 
-        submission_dir.mkdir(parents=True, exist_ok=True)
+        try:
+            submission_dir.mkdir(parents=True, exist_ok=True)
+        except PermissionError as exc:
+            logger.error(
+                f"[{sub_id}] Shared temp volume is not writable at '{submission_dir}': {exc}"
+            )
+            raise HTTPException(
+                status_code=503,
+                detail="Sandbox shared volume is not writable by backend service.",
+            )
         await file.seek(0)
 
         try:
@@ -106,6 +121,8 @@ class SecurityService:
 
         except SecurityCheckError:
             raise
+        except HTTPException:
+            raise
         except Exception as exc:
             logger.error(f"[{sub_id}] Error: {exc}", exc_info=True)
             raise HTTPException(500, "Security check failed internal processing.")
@@ -116,26 +133,33 @@ class SecurityService:
         """
         Runs Docker container and blocks until it finishes.
         """
-        container = self.client.containers.run(
-            image=settings.SANDBOX_IMAGE_NAME,
-            command=[container_path],
-            name=f"dqjudge-{sub_id}",
-            detach=True,
-            network_mode="none",
-            read_only=True,
-            mem_limit=settings.SANDBOX_MEM_LIMIT,
-            cpu_period=settings.CONTAINER_CPU_PERIOD,
-            cpu_quota=settings.SANDBOX_CPU_QUOTA,
-            pids_limit=64,
-            tmpfs={"/tmp": "size=10M,noexec,nosuid,nodev"},
-            volumes={
-                settings.SHARED_VOL_NAME: {"bind": "/sandbox_input", "mode": "ro"},
-            },
-            cap_drop=["ALL"],
-            security_opt=["no-new-privileges"],
-        )
-        container.wait()
-        return container
+        try:
+            container = self.client.containers.run(
+                image=settings.SANDBOX_IMAGE_NAME,
+                command=[container_path],
+                name=f"dqjudge-{sub_id}",
+                detach=True,
+                network_mode="none",
+                read_only=True,
+                mem_limit=settings.SANDBOX_MEM_LIMIT,
+                cpu_period=settings.CONTAINER_CPU_PERIOD,
+                cpu_quota=settings.SANDBOX_CPU_QUOTA,
+                pids_limit=64,
+                tmpfs={"/tmp": "size=10M,noexec,nosuid,nodev"},
+                volumes={
+                    settings.SHARED_VOL_NAME: {"bind": "/sandbox_input", "mode": "ro"},
+                },
+                cap_drop=["ALL"],
+                security_opt=["no-new-privileges"],
+            )
+            container.wait()
+            return container
+        except DockerException as exc:
+            logger.error(f"[{sub_id}] Docker daemon unavailable during sandbox run: {exc}")
+            raise HTTPException(
+                status_code=503,
+                detail="Sandbox service is unavailable. Backend cannot run Docker sandbox.",
+            )
 
     @staticmethod
     def _parse_failure_reason(logs: str) -> str:
