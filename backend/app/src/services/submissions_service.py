@@ -25,7 +25,8 @@ class SubmissionsService:
         Orchestrate the submission flow.
         1- get the file and ensure it's secure (sandboxed checks)
         2- store the file in storage
-        3
+        3- create a record in the DB with status "pending"
+        4- push the submission ID to the evaluation queue
         """
         logger.info(
             f"[SUBMISSION] Starting handle_submission for user: {current_user.id}"
@@ -37,6 +38,13 @@ class SubmissionsService:
                 f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}"
             )
             raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
+
+        user_team_id = await self.get_team_id(current_user)
+        if user_team_id is None:
+            logger.warning(
+                f"[SUBMISSION] Rejected: User {current_user.id} is not part of any team."
+            )
+            raise HTTPException(status_code=400, detail="User must be part of a team.")
 
         try:
             sub_id = await self.create_starter_submission_record(current_user)
@@ -87,14 +95,22 @@ class SubmissionsService:
         ).execute()
 
     async def create_starter_submission_record(self, current_user):
+        team_id = await self.get_team_id(current_user)
         response = (
             self.db.table("submissions")
-            .insert({"user_id": current_user.id, "status": "pending"})
-            .select("id")
-            .single()
+            .insert(
+                {
+                    "user_id": current_user.id,
+                    "team_id": team_id,
+                    "status": "pending",
+                },
+                returning="representation",
+            )
             .execute()
         )
-        return response.data["id"]
+        if not response.data:
+            raise Exception("Insert failed")
+        return response.data[0]["id"]
 
     async def store_file(self, file, sub_id, current_user):
         await file.seek(0)
@@ -116,17 +132,35 @@ class SubmissionsService:
         logger.debug(
             f"[{sub_id}] Uploading to bucket '{settings.SUBMISSIONS_BUCKET_NAME}' path: {path}"
         )
-        self.db.storage.from_(settings.SUBMISSIONS_BUCKET_NAME).upload(
-            path, bytes(file_content), content_type="application/zip"
-        )
+
+        try:
+            response = self.db.storage.from_(settings.SUBMISSIONS_BUCKET_NAME).upload(
+                path,
+                bytes(file_content),
+                {"content-type": "application/zip"},
+            )
+        except Exception as e:
+            logger.error(f"[{sub_id}] Storage upload failed: {e}", exc_info=True)
+            raise HTTPException(500, "Failed to store submission.")
+
+        try:
+            self.db.table("submissions").update({"s3_key": response.full_path}).eq(
+                "id", sub_id
+            ).execute()
+        except Exception as e:
+            logger.error(
+                f"[{sub_id}] Failed to update DB record with s3_key: {e}", exc_info=True
+            )
+            raise HTTPException(500, "Failed to update submission record.")
+
         logger.info(f"[{sub_id}] Successfully uploaded to storage.")
 
     async def get_team_id(self, current_user):
         logger.debug(f"Fetching team_id for user: {current_user.id}")
         return (
-            db.table("profiles")
+            self.db.table("profiles")
             .select("team_id")
-            .eq("user_id", current_user.id)
+            .eq("id", current_user.id)
             .single()
             .execute()
             .data["team_id"]
