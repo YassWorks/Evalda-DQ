@@ -17,7 +17,7 @@ CREATE TABLE public.submissions (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
     team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
-    s3_key TEXT NOT NULL,
+    s3_key TEXT,
     status public.submission_status NOT NULL DEFAULT 'pending',
     size DOUBLE PRECISION NOT NULL DEFAULT 0.0,
     latency DOUBLE PRECISION NOT NULL DEFAULT 0.0,

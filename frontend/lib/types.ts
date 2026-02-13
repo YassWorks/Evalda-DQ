@@ -1,6 +1,10 @@
 export type Role = "user" | "admin";
 
-export type SubmissionStatus = "pending" | "processing" | "accepted" | "rejected";
+export type SubmissionStatus =
+  | "pending"
+  | "processing"
+  | "accepted"
+  | "rejected";
 
 export interface Profile {
   id: string;
@@ -34,7 +38,7 @@ export interface Submission {
   id: string;
   user_id: string;
   team_id: string | null;
-  s3_key: string;
+  s3_key: string | null;
   status: SubmissionStatus;
   size: number;
   latency: number;
