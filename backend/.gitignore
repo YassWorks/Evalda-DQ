@@ -135,3 +135,5 @@ Thumbs.db
 
 uv.lock
 pyproject.toml
+
+*.zip

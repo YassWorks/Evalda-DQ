@@ -1,8 +1,20 @@
 services:
+  shared-temp-init:
+    image: alpine:3.20
+    command: ["sh", "-c", "mkdir -p /shared && chmod 0777 /shared"]
+    volumes:
+      - submission_vault:/shared
+    restart: "no"
+
   dq-backend:
     container_name: dq-backend
     build:
       context: .
+    depends_on:
+      shared-temp-init:
+        condition: service_completed_successfully
+    group_add:
+      - "${DOCKER_GID:-0}"
     ports:
       - 8000:8000
     env_file:

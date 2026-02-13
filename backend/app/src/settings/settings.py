@@ -19,7 +19,7 @@ class Settings:
     SANDBOX_IMAGE_NAME = os.getenv("SANDBOX_IMAGE_NAME", "dqjudge-verify")
     SANDBOX_TIMEOUT_SECONDS = int(os.getenv("SANDBOX_TIMEOUT_SECONDS", "30"))
     SANDBOX_MEM_LIMIT = os.getenv("SANDBOX_MEM_LIMIT", "128m")
-    SANDBOX_CPU_QUOTA = int(os.getenv("SANDBOX_CPU_QUOTA", "50000"))  # half a core
+    SANDBOX_CPU_QUOTA = int(os.getenv("SANDBOX_CPU_QUOTA", "50000"))  # --> half a core
     SHARED_VOL_NAME = os.getenv("SHARED_VOL_NAME", "submission_vault")
     SHARED_VOL_MOUNT_POINT = os.getenv("SHARED_VOL_MOUNT_POINT", "/app/shared_temp")
 
