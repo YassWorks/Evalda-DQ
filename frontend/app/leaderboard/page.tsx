@@ -8,6 +8,9 @@ import {
 } from "@/lib/competition";
 
 export default async function LeaderboardPage() {
+  // Access request data (cookies) before calling new Date() to avoid Next.js prerender error
+  const supabase = await createClient();
+
   if (!isLeaderboardVisible()) {
     return (
       <div className="flex-1 w-full flex flex-col gap-8 py-8">
@@ -21,8 +24,6 @@ export default async function LeaderboardPage() {
       </div>
     );
   }
-
-  const supabase = await createClient();
 
   const {
     data: { user },

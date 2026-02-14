@@ -9,7 +9,7 @@
  *
  * Format: ISO 8601 string (UTC)
  */
-export const LEADERBOARD_REVEAL_DATE: string | null = "2026-02-12T00:00:00Z";
+export const LEADERBOARD_REVEAL_DATE: string | null = "2026-02-14T00:00:00Z";
 
 /**
  * Check whether the leaderboard should be visible right now.

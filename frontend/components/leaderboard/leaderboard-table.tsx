@@ -17,14 +17,22 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { DataPagination } from "@/components/ui/data-pagination";
 import { LeaderboardTableSkeleton } from "@/components/leaderboard/leaderboard-table-skeleton";
 import { createClient } from "@/lib/supabase/client";
 import type { Team } from "@/lib/types";
-import { Search, Trophy } from "lucide-react";
+import { Trophy } from "lucide-react";
 
 const ITEMS_PER_PAGE = 10;
+
+function getAnonymousName(teamId: string): string {
+  let hash = 0;
+  for (let i = 0; i < teamId.length; i++) {
+    hash = ((hash << 5) - hash + teamId.charCodeAt(i)) | 0;
+  }
+  const hex = Math.abs(hash).toString(16).padStart(6, "0").slice(0, 6);
+  return `#${hex}`;
+}
 
 function getRankDisplay(rank: number) {
   switch (rank) {
@@ -56,17 +64,7 @@ export function LeaderboardTable({ currentTeamId }: { currentTeamId?: string | n
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
-  const [searchQuery, setSearchQuery] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
   const supabase = createClient();
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedSearch(searchQuery);
-      setCurrentPage(1);
-    }, 500);
-    return () => clearTimeout(timer);
-  }, [searchQuery]);
 
   const fetchTeams = useCallback(async () => {
     setLoading(true);
@@ -74,28 +72,16 @@ export function LeaderboardTable({ currentTeamId }: { currentTeamId?: string | n
       const from = (currentPage - 1) * ITEMS_PER_PAGE;
       const to = from + ITEMS_PER_PAGE - 1;
 
-      let countQuery = supabase
+      const { count } = await supabase
         .from("teams")
         .select("*", { count: "exact", head: true });
 
-      if (debouncedSearch) {
-        countQuery = countQuery.ilike("name", `%${debouncedSearch}%`);
-      }
-
-      const { count } = await countQuery;
-
-      let dataQuery = supabase
+      const { data, error } = await supabase
         .from("teams")
         .select("*")
         .order("best_score", { ascending: false })
         .order("submissions_count", { ascending: true })
         .range(from, to);
-
-      if (debouncedSearch) {
-        dataQuery = dataQuery.ilike("name", `%${debouncedSearch}%`);
-      }
-
-      const { data, error } = await dataQuery;
 
       if (error) throw error;
 
@@ -106,7 +92,7 @@ export function LeaderboardTable({ currentTeamId }: { currentTeamId?: string | n
     } finally {
       setLoading(false);
     }
-  }, [currentPage, debouncedSearch, supabase]);
+  }, [currentPage, supabase]);
 
   useEffect(() => {
     fetchTeams();
@@ -124,15 +110,6 @@ export function LeaderboardTable({ currentTeamId }: { currentTeamId?: string | n
         <CardDescription>
           Teams ranked by best score — {totalCount} team{totalCount !== 1 ? "s" : ""} competing
         </CardDescription>
-        <div className="relative mt-2">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            placeholder="Search teams..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
-          />
-        </div>
       </CardHeader>
       <CardContent>
         {loading ? (
@@ -140,7 +117,7 @@ export function LeaderboardTable({ currentTeamId }: { currentTeamId?: string | n
         ) : teams.length === 0 ? (
           <div className="h-[200px] flex flex-col items-center justify-center border-2 border-dashed rounded-lg bg-muted/50 text-muted-foreground font-medium">
             <Trophy className="h-8 w-8 mb-2 opacity-20" />
-            <p>{debouncedSearch ? "No teams match your search" : "No teams on the leaderboard yet"}</p>
+            <p>No teams on the leaderboard yet</p>
           </div>
         ) : (
           <>
@@ -167,7 +144,7 @@ export function LeaderboardTable({ currentTeamId }: { currentTeamId?: string | n
                         {getRankDisplay(rank)}
                       </TableCell>
                       <TableCell className="font-medium">
-                        {team.name}
+                        {getAnonymousName(team.id)}
                         {isCurrentTeam && (
                           <Badge variant="secondary" className="ml-2">
                             Your Team
