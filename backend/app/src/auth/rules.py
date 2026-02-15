@@ -1,12 +1,15 @@
 from fastapi import Header, HTTPException
 from typing import Annotated
-from app.src.db.client import db
+from app.src.db.client import SupabaseDbDep
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
 
-async def get_current_user(authorization: Annotated[str | None, Header()] = None):
+AuthorizationHeader = Annotated[str | None, Header()]
+
+
+async def get_current_user(db: SupabaseDbDep, authorization: AuthorizationHeader):
     """
     1. Grabs the 'Authorization' header (Bearer <token>).
     2. Sends it to Supabase Auth to verify validity.
@@ -18,7 +21,7 @@ async def get_current_user(authorization: Annotated[str | None, Header()] = None
     try:
         token = authorization.split(" ")[1]  # remove "Bearer"
 
-        user_response = db.auth.get_user(token)
+        user_response = await db.auth.get_user(token)
 
         if not user_response.user:
             raise HTTPException(status_code=401, detail="Invalid Token")
