@@ -134,3 +134,7 @@ dmypy.json
 Thumbs.db
 
 uv.lock
+pyproject.toml
+
+*.zip
+test_workflow.py

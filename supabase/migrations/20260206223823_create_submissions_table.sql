@@ -17,9 +17,12 @@ CREATE TABLE public.submissions (
     id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
     user_id UUID REFERENCES public.profiles(id) ON DELETE CASCADE NOT NULL,
     team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
-    s3_key TEXT NOT NULL,
+    s3_key TEXT,
     status public.submission_status NOT NULL DEFAULT 'pending',
-    score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    size DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    latency DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    accuracy DOUBLE PRECISION NOT NULL DEFAULT 0.0,
+    final_score DOUBLE PRECISION NOT NULL DEFAULT 0.0,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -51,21 +54,10 @@ SELECT USING (
     )
 );
 
--- Team members can create submissions for their team
-CREATE POLICY "Team members can create team submissions" ON public.submissions FOR
-INSERT
-WITH
-    CHECK (
-        auth.role () = 'authenticated'
-        AND team_id = (
-            SELECT team_id
-            FROM public.profiles
-            WHERE id = auth.uid ()
-            AND team_id IS NOT NULL
-        )
-        AND user_id = auth.uid ()
-    );
+-- Users can't update or delete submissions, only view them
+-- This will allow us to manage submissions cleanly from the backend.
 
+-- Note to self: is_admin() still counts as `authenticated` role so even admins are blocked this way.
 CREATE POLICY "Admins have full access to submissions" ON public.submissions
     FOR ALL
     USING (public.is_admin())
@@ -74,6 +66,6 @@ CREATE POLICY "Admins have full access to submissions" ON public.submissions
 -------------------------------
 -- Permissions
 -------------------------------
-GRANT SELECT, INSERT ON public.submissions TO authenticated;
+GRANT SELECT ON public.submissions TO authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.submissions TO service_role;

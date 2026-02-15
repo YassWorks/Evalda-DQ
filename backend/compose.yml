@@ -1,0 +1,87 @@
+services:
+  # ---------------------------------------------------------------------------
+  # Init Service (Permissions)
+  # ---------------------------------------------------------------------------
+  shared-temp-init:
+    image: alpine:3.20
+    command: ["sh", "-c", "mkdir -p /shared && chmod 0777 /shared"]
+    volumes:
+      - submission_vault:/shared
+    restart: "no"
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Redis
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7.2-alpine
+    container_name: secure_redis
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    env_file:
+      - .env
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Backend
+  # ---------------------------------------------------------------------------
+  dq-backend:
+    container_name: dq-backend
+    build:
+      context: .
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --ws websockets
+    group_add:
+      - "${DOCKER_GID:-0}"
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      shared-temp-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_started
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+      - submission_vault:/app/shared_temp
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Worker
+  # ---------------------------------------------------------------------------
+  worker:
+    build: .
+    container_name: celery_worker
+    command: celery -A app.src.services.worker worker -Q process_submission --concurrency=2 --loglevel=info
+    group_add:
+      - "${DOCKER_GID:-0}"
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+      # TODO: add here the volume you need to process the submission
+    env_file:
+      - .env
+    depends_on:
+      - redis
+    networks:
+      - app_network
+
+# ---------------------------------------------------------------------------
+# Networks and Volumes
+# ---------------------------------------------------------------------------
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  submission_vault:
+    name: submission_vault
+  redis_data:

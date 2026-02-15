@@ -1,7 +1,22 @@
-import os
-from supabase import create_client, Client
+from typing import Annotated
+from supabase import AsyncClient
+from fastapi import Request, Depends
 
-url: str = os.getenv("SUPABASE_URL")
-key: str = os.getenv("SUPABASE_KEY")
 
-supabase_admin: Client = create_client(url, key)
+async def get_db_client(request: Request) -> AsyncClient:
+    """Dependency function to provide the singleton Supabase AsyncClient instance created at startup."""
+    db = getattr(request.app.state, "db", None)
+    if db is None:
+        raise RuntimeError("Supabase client not initialized in app.state")
+    return db
+
+
+def get_supabase_client(app) -> AsyncClient:
+    """Direct access to Supabase client from app.state (for WebSocket use)."""
+    db = getattr(app.state, "db", None)
+    if db is None:
+        raise RuntimeError("Supabase client not initialized in app.state")
+    return db
+
+
+SupabaseDbDep = Annotated[AsyncClient, Depends(get_db_client)]

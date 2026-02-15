@@ -13,7 +13,10 @@ class Submission(BaseModel):
     id: str
     user_id: str
     team_id: str | None
-    s3_key: str
+    s3_key: str | None
     status: SubmissionStatus = SubmissionStatus.PENDING
-    score: float
+    size: float
+    latency: float
+    accuracy: float
+    final_score: float
     created_at: str
