@@ -27,7 +27,7 @@ async function SubmitLayoutContent({
     .single();
 
   if (!profile?.team_id) {
-    redirect("/team?from=submit");
+    redirect("/team");
   }
 
   return <AppLayoutWrapper>{children}</AppLayoutWrapper>;
