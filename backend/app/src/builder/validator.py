@@ -24,10 +24,11 @@ REQUIRED_FUNCTIONS = {
 }
 
 
-#Perform static validation on an extracted submission directory
+# Perform static validation on an extracted submission directory
+
 
 def validate_submission(submission_path: Path) -> None:
-    
+
     _validate_path(submission_path)
     _validate_files_exist(submission_path)
     _validate_submission_size(submission_path)
@@ -40,9 +41,12 @@ def validate_submission(submission_path: Path) -> None:
 # Validation steps
 # -------------------------
 
+
 def _validate_path(path: Path) -> None:
     if not path.exists() or not path.is_dir():
-        raise InvalidSubmissionError("Submission path does not exist or is not a directory")
+        raise InvalidSubmissionError(
+            "Submission path does not exist or is not a directory"
+        )
 
 
 def _validate_files_exist(path: Path) -> None:
@@ -77,8 +81,7 @@ def _validate_file_count(path: Path) -> None:
 
     if count > MAX_FILE_COUNT:
         raise InvalidSubmissionError(
-            f"Too many files in submission: {count} "
-            f"(max {MAX_FILE_COUNT})"
+            f"Too many files in submission: {count} " f"(max {MAX_FILE_COUNT})"
         )
 
 
@@ -93,8 +96,8 @@ def _validate_extensions(path: Path) -> None:
 
 def _validate_solution_api(solution_path: Path) -> None:
 
-    #Ensure solution.py defines required functions without executing code.
-    
+    # Ensure solution.py defines required functions without executing code.
+
     try:
         source = solution_path.read_text()
         tree = ast.parse(source)
@@ -102,25 +105,22 @@ def _validate_solution_api(solution_path: Path) -> None:
         raise InvalidSubmissionError(f"Invalid Python syntax in solution.py: {exc}")
 
     defined_functions: Set[str] = {
-        node.name
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef)
+        node.name for node in ast.walk(tree) if isinstance(node, ast.FunctionDef)
     }
 
     missing = REQUIRED_FUNCTIONS - defined_functions
 
     if missing:
         raise InvalidSubmissionError(
-            f"solution.py missing required functions: "
-            f"{', '.join(sorted(missing))}"
+            f"solution.py missing required functions: " f"{', '.join(sorted(missing))}"
         )
 
     _validate_run_signature(tree)
 
 
 def _validate_run_signature(tree: ast.AST) -> None:
-    #Ensure run(df) has exactly one positional argument.
-    
+    # Ensure run(df) has exactly one positional argument.
+
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name == "run":
             args = node.args.args

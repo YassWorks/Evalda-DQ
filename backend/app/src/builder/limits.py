@@ -9,18 +9,16 @@ MAX_DIRECTORY_DEPTH: int = 5
 
 # Only these file extensions are allowed in submissions
 ALLOWED_EXTENSIONS = {
-    ".py",        
-    ".txt",      
-    ".pkl",      
-    ".joblib",    
-    ".onnx",      
-    ".json",     
-    ".yaml",      
-    ".yml",       
-    ".csv",       
+    ".py",
+    ".txt",
+    ".pkl",
+    ".joblib",
+    ".onnx",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".csv",
 }
-
-
 
 
 # Max time allowed for docker build (seconds)
@@ -56,7 +54,7 @@ FORBIDDEN_PACKAGES = {
 
 
 # Whether to allow notebooks (.ipynb)
-#ALLOW_NOTEBOOK_SUBMISSIONS: bool = False
+# ALLOW_NOTEBOOK_SUBMISSIONS: bool = False
 
 # Whether symbolic links are allowed inside submissions
 ALLOW_SYMLINKS: bool = False
