@@ -2,10 +2,10 @@ from pathlib import Path
 from fastapi import HTTPException, Depends
 
 from app.utils.logger import get_logger
-from supabase import Client
-from app.src.db.client import db
 from app.src.settings.settings import settings
 from app.src.services.security_service import SecurityService, SecurityCheckError
+from app.src.db.client import SupabaseDbDep
+from supabase import AsyncClient
 
 
 logger = get_logger(__name__)
@@ -16,9 +16,34 @@ queue = []  # placeholder for testing
 
 class SubmissionsService:
 
-    def __init__(self, db: Client, security_service: SecurityService):
+    def __init__(self, db: AsyncClient, security_service: SecurityService):
         self.db = db
         self.security_service = security_service
+
+    async def get_my_submissions(self, current_user):
+        """Fetch all submissions for the current user."""
+        logger.info(f"Fetching submissions for user: {current_user.id}")
+        response = await (
+            self.db.table("submissions")
+            .select("*")
+            .eq("user_id", current_user.id)
+            .execute()
+        )
+        return response.data
+
+    async def get_team_submissions(self, current_user):
+        """Fetch all submissions for the current user's team."""
+        team_id = await self.get_team_id(current_user)
+        if team_id is None:
+            logger.warning(
+                f"User {current_user.id} is not part of any team. Cannot fetch team submissions."
+            )
+            raise HTTPException(status_code=400, detail="User must be part of a team.")
+
+        response = await (
+            self.db.table("submissions").select("*").eq("team_id", team_id).execute()
+        )
+        return response.data
 
     async def handle_submission(self, current_user, file):
         """
@@ -68,35 +93,38 @@ class SubmissionsService:
             await self.push_to_queue(current_user, sub_id)
 
             logger.info(f"[{sub_id}] Submission successfully processed and queued.")
+
             return {"submission_id": sub_id}
 
         except SecurityCheckError as e:
             logger.warning(f"[{sub_id}] Submission rejected by security: {e.detail}")
-            self.mark_as_rejected(sub_id)
+            await self.mark_as_rejected(sub_id)
             raise e
         except HTTPException as e:
             logger.error(f"[{sub_id}] Submission failed with HTTP error: {e.detail}")
-            self.mark_as_rejected(sub_id)
+            await self.mark_as_rejected(sub_id)
             raise e
         except Exception as e:
             logger.error(
                 f"[{sub_id}] Unexpected error during processing: {e}", exc_info=True
             )
-            self.mark_as_rejected(sub_id)
+            await self.mark_as_rejected(sub_id)
             raise HTTPException(500, "Processing failed.")
 
     async def security_checks(self, file, sub_id):
         """Delegate to SecurityService for sandboxed file inspection."""
         await self.security_service.run_security_checks(file, sub_id)
 
-    def mark_as_rejected(self, sub_id):
-        self.db.table("submissions").update({"status": "rejected"}).eq(
+    async def mark_as_rejected(self, sub_id):
+        """Update the submission record to 'rejected' status in case of any failure."""
+        await self.db.table("submissions").update({"status": "rejected"}).eq(
             "id", sub_id
         ).execute()
 
     async def create_starter_submission_record(self, current_user):
+        """Create a DB record with status 'pending' to get a submission ID before file upload."""
         team_id = await self.get_team_id(current_user)
-        response = (
+        response = await (
             self.db.table("submissions")
             .insert(
                 {
@@ -113,6 +141,7 @@ class SubmissionsService:
         return response.data[0]["id"]
 
     async def store_file(self, file, sub_id, current_user):
+        """Read the file in chunks and upload to storage, ensuring we don't exceed size limits."""
         await file.seek(0)
         total_size = 0
         file_content = bytearray()
@@ -134,7 +163,7 @@ class SubmissionsService:
         )
 
         try:
-            response = self.db.storage.from_(settings.SUBMISSIONS_BUCKET_NAME).upload(
+            await self.db.storage.from_(settings.SUBMISSIONS_BUCKET_NAME).upload(
                 path,
                 bytes(file_content),
                 {"content-type": "application/zip"},
@@ -144,7 +173,7 @@ class SubmissionsService:
             raise HTTPException(500, "Failed to store submission.")
 
         try:
-            self.db.table("submissions").update({"s3_key": response.full_path}).eq(
+            await self.db.table("submissions").update({"s3_key": path}).eq(
                 "id", sub_id
             ).execute()
         except Exception as e:
@@ -156,30 +185,34 @@ class SubmissionsService:
         logger.info(f"[{sub_id}] Successfully uploaded to storage.")
 
     async def get_team_id(self, current_user):
+        """Fetch the team_id for the current user from the profiles table."""
         logger.debug(f"Fetching team_id for user: {current_user.id}")
-        return (
-            self.db.table("profiles")
-            .select("team_id")
-            .eq("id", current_user.id)
-            .single()
-            .execute()
-            .data["team_id"]
-        )
+        try:
+            response = await (
+                self.db.table("profiles")
+                .select("team_id")
+                .eq("id", current_user.id)
+                .single()
+                .execute()
+            )
+            return response.data["team_id"]
+        except Exception as e:
+            logger.error(f"Error fetching team_id for user {current_user.id}: {e}")
+            raise HTTPException(500, "Could not fetch team information.")
 
     async def push_to_queue(self, current_user, sub_id):
+        """Push the submission ID to the evaluation queue."""
         queue.append({"submission_id": sub_id, "user_id": current_user.id})
         logger.debug(f"[{sub_id}] Current queue length: {len(queue)}")
 
 
-def get_db():
-    return db
-
-
 def get_security_service():
+    """Dependency provider for SecurityService."""
     return SecurityService()
 
 
 def get_submission_service(
-    db: Client = Depends(get_db), security_service=Depends(get_security_service)
+    db: SupabaseDbDep, security_service=Depends(get_security_service)
 ) -> SubmissionsService:
+    """Dependency provider for SubmissionsService."""
     return SubmissionsService(db, security_service)

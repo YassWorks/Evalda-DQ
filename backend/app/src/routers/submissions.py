@@ -1,6 +1,5 @@
 from fastapi import APIRouter, Depends, UploadFile, File
 from app.src.auth.rules import get_current_user
-from app.src.db.client import db
 from app.utils.logger import get_logger
 from app.src.services.submissions_service import (
     SubmissionsService,
@@ -12,25 +11,25 @@ router = APIRouter(prefix="/submissions", tags=["Submissions"])
 logger = get_logger(__name__)
 
 
-@router.get("/")
-async def get_my_submissions(current_user=Depends(get_current_user)):
+@router.get("")
+async def get_my_submissions(
+    current_user=Depends(get_current_user),
+    submissions_service: SubmissionsService = Depends(get_submission_service),
+):
     """Fetches all submissions for the currently authenticated user."""
-    logger.info(f"User requesting data: {current_user.id}")
-
-    response = (
-        db.table("submissions").select("*").eq("user_id", current_user.id).execute()
-    )
-
-    return response.data
+    return await submissions_service.get_my_submissions(current_user)
 
 
 @router.get("/team")
-async def get_team_sub(current_user=Depends(get_current_user)):
+async def get_team_sub(
+    current_user=Depends(get_current_user),
+    submissions_service: SubmissionsService = Depends(get_submission_service),
+):
     """Fetches all submissions for the team of the currently authenticated user."""
-    ...
+    return await submissions_service.get_team_submissions(current_user)
 
 
-@router.post("/submit")
+@router.post("")
 async def submit_solution(
     file: UploadFile = File(...),
     current_user=Depends(get_current_user),
