@@ -1,9 +1,9 @@
 import os
-from fastapi import FastAPI
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from supabase import acreate_client
-from app.src.routers import submissions
+from app.src.routers import submissions, verdict
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
 import redis.asyncio as aioredis
@@ -24,7 +24,7 @@ async def lifespan(app: FastAPI):
         )
         logger.info("Supabase client created successfully.")
 
-        app.state.pool = aioredis.ConnectionPool.from_url(
+        app.state.redis_pool = aioredis.ConnectionPool.from_url(
             settings.REDIS_URL, decode_responses=True
         )
         logger.info("Redis connection pool created successfully.")
@@ -36,7 +36,7 @@ async def lifespan(app: FastAPI):
     yield  # <-- app runs here
 
     logger.info("Shutting down the application...")
-    app.state.pool.disconnect()
+    await app.state.redis_pool.disconnect()
 
 
 app = FastAPI(
@@ -56,6 +56,7 @@ app.add_middleware(
 )
 
 app.include_router(submissions.router)
+app.include_router(verdict.router)
 
 
 @app.get("/health")

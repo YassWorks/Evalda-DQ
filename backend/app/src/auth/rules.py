@@ -1,7 +1,8 @@
-from fastapi import Header, HTTPException
+from fastapi import Header, HTTPException, WebSocket
 from typing import Annotated
 from app.src.db.client import SupabaseDbDep
 from app.utils.logger import get_logger
+from supabase import AsyncClient
 
 logger = get_logger(__name__)
 
@@ -31,3 +32,30 @@ async def get_current_user(db: SupabaseDbDep, authorization: AuthorizationHeader
     except Exception as e:
         logger.error(f"Error verifying token: {e}")
         raise HTTPException(status_code=401, detail="Invalid or Expired Token")
+
+
+async def authenticate_websocket(websocket: WebSocket, db: AsyncClient):
+    """
+    WebSocket authentication - call AFTER websocket.accept().
+    Returns user object if valid, None if invalid.
+    """
+    try:
+        authorization = websocket.headers.get("authorization")
+
+        if not authorization:
+            logger.error("WebSocket connection missing Authorization header")
+            return None
+
+        token = authorization.split(" ")[1]  # remove "Bearer"
+        user_response = await db.auth.get_user(token)
+
+        if not user_response.user:
+            logger.error("WebSocket authentication failed: Invalid Token")
+            return None
+
+        logger.info(f"WebSocket authenticated user: {user_response.user.id}")
+        return user_response.user
+
+    except Exception as e:
+        logger.error(f"Error verifying WebSocket token: {e}")
+        return None

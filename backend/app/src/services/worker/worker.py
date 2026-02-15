@@ -10,7 +10,7 @@ celery_app.conf.update(
     task_acks_late=True,  # --> acknowledge tasks only after completion
     task_routes={
         "app.src.services.worker.tasks.process_submission": {
-            "queue": "processing_queue"
+            "queue": "process_submission"
         }
     },  # --> route specific tasks to a dedicated queue
     worker_prefetch_multiplier=1,
