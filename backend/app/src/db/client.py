@@ -1,16 +1,6 @@
-import os
 from typing import Annotated
 from supabase import AsyncClient
 from fastapi import Request, Depends
-
-url: str = os.getenv("SUPABASE_URL")
-key: str = os.getenv("SUPABASE_KEY")
-
-
-
-def get_db_config():
-    """Returns the Supabase URL and Key."""
-    return {"url": url, "key": key}
 
 
 async def get_db_client(request: Request) -> AsyncClient:

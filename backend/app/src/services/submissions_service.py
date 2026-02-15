@@ -4,14 +4,12 @@ from fastapi import HTTPException, Depends
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
 from app.src.services.security_service import SecurityService, SecurityCheckError
+from app.src.services.worker.tasks import process_submission
 from app.src.db.client import SupabaseDbDep
 from supabase import AsyncClient
 
 
 logger = get_logger(__name__)
-
-
-queue = []  # placeholder for testing
 
 
 class SubmissionsService:
@@ -33,7 +31,7 @@ class SubmissionsService:
 
     async def get_team_submissions(self, current_user):
         """Fetch all submissions for the current user's team."""
-        team_id = await self.get_team_id(current_user)
+        team_id = await self._get_team_id(current_user)
         if team_id is None:
             logger.warning(
                 f"User {current_user.id} is not part of any team. Cannot fetch team submissions."
@@ -64,7 +62,7 @@ class SubmissionsService:
             )
             raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
 
-        user_team_id = await self.get_team_id(current_user)
+        user_team_id = await self._get_team_id(current_user)
         if user_team_id is None:
             logger.warning(
                 f"[SUBMISSION] Rejected: User {current_user.id} is not part of any team."
@@ -72,7 +70,7 @@ class SubmissionsService:
             raise HTTPException(status_code=400, detail="User must be part of a team.")
 
         try:
-            sub_id = await self.create_starter_submission_record(current_user)
+            sub_id = await self._create_starter_submission_record(current_user)
             logger.info(
                 f"[SUBMISSION] Created record: {sub_id} for user {current_user.id}"
             )
@@ -84,13 +82,13 @@ class SubmissionsService:
 
         try:
             logger.info(f"[{sub_id}] Running security checks...")
-            await self.security_checks(file, sub_id)
+            await self._security_checks(file, sub_id)
 
             logger.info(f"[{sub_id}] Storing file to storage...")
-            await self.store_file(file, sub_id, current_user)
+            await self._store_file(file, sub_id, current_user)
 
             logger.info(f"[{sub_id}] Pushing to evaluation queue...")
-            await self.push_to_queue(current_user, sub_id)
+            await self._push_to_queue(sub_id)
 
             logger.info(f"[{sub_id}] Submission successfully processed and queued.")
 
@@ -98,32 +96,32 @@ class SubmissionsService:
 
         except SecurityCheckError as e:
             logger.warning(f"[{sub_id}] Submission rejected by security: {e.detail}")
-            await self.mark_as_rejected(sub_id)
+            await self._mark_as_rejected(sub_id)
             raise e
         except HTTPException as e:
             logger.error(f"[{sub_id}] Submission failed with HTTP error: {e.detail}")
-            await self.mark_as_rejected(sub_id)
+            await self._mark_as_rejected(sub_id)
             raise e
         except Exception as e:
             logger.error(
                 f"[{sub_id}] Unexpected error during processing: {e}", exc_info=True
             )
-            await self.mark_as_rejected(sub_id)
+            await self._mark_as_rejected(sub_id)
             raise HTTPException(500, "Processing failed.")
 
-    async def security_checks(self, file, sub_id):
+    async def _security_checks(self, file, sub_id):
         """Delegate to SecurityService for sandboxed file inspection."""
         await self.security_service.run_security_checks(file, sub_id)
 
-    async def mark_as_rejected(self, sub_id):
+    async def _mark_as_rejected(self, sub_id):
         """Update the submission record to 'rejected' status in case of any failure."""
         await self.db.table("submissions").update({"status": "rejected"}).eq(
             "id", sub_id
         ).execute()
 
-    async def create_starter_submission_record(self, current_user):
+    async def _create_starter_submission_record(self, current_user):
         """Create a DB record with status 'pending' to get a submission ID before file upload."""
-        team_id = await self.get_team_id(current_user)
+        team_id = await self._get_team_id(current_user)
         response = await (
             self.db.table("submissions")
             .insert(
@@ -140,7 +138,7 @@ class SubmissionsService:
             raise Exception("Insert failed")
         return response.data[0]["id"]
 
-    async def store_file(self, file, sub_id, current_user):
+    async def _store_file(self, file, sub_id, current_user):
         """Read the file in chunks and upload to storage, ensuring we don't exceed size limits."""
         await file.seek(0)
         total_size = 0
@@ -155,7 +153,7 @@ class SubmissionsService:
                 raise HTTPException(413, "File size exceeds limit.")
             file_content.extend(chunk)
 
-        team_id = await self.get_team_id(current_user)
+        team_id = await self._get_team_id(current_user)
         path = f"submissions/{team_id}/{sub_id}.zip"
 
         logger.debug(
@@ -184,7 +182,7 @@ class SubmissionsService:
 
         logger.info(f"[{sub_id}] Successfully uploaded to storage.")
 
-    async def get_team_id(self, current_user):
+    async def _get_team_id(self, current_user):
         """Fetch the team_id for the current user from the profiles table."""
         logger.debug(f"Fetching team_id for user: {current_user.id}")
         try:
@@ -200,10 +198,16 @@ class SubmissionsService:
             logger.error(f"Error fetching team_id for user {current_user.id}: {e}")
             raise HTTPException(500, "Could not fetch team information.")
 
-    async def push_to_queue(self, current_user, sub_id):
+    async def _push_to_queue(self, sub_id):
         """Push the submission ID to the evaluation queue."""
-        queue.append({"submission_id": sub_id, "user_id": current_user.id})
-        logger.debug(f"[{sub_id}] Current queue length: {len(queue)}")
+        job_id = str(sub_id)
+        try:
+            process_submission.delay(job_id)
+            logger.info(f"[{sub_id}] Successfully pushed to evaluation queue.")
+
+        except Exception as e:
+            logger.error(f"[{sub_id}] Failed to push to evaluation queue: {e}")
+            raise HTTPException(500, "Failed to queue submission for evaluation.")
 
 
 def get_security_service():

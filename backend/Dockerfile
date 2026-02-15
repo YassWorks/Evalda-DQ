@@ -7,17 +7,18 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential \
-    && apt-get install -y git nano \
+    && apt-get install -y --no-install-recommends build-essential git nano \
     && rm -rf /var/lib/apt/lists/*
 
 COPY requirements.txt .
 
 RUN pip install --no-cache-dir -r requirements.txt
 
+RUN useradd --create-home --shell /bin/bash appuser
+
 COPY . .
 
-RUN useradd --create-home --shell /bin/bash appuser && chown -R appuser:appuser /app
+RUN chown -R appuser:appuser /app
 
 USER appuser
 
