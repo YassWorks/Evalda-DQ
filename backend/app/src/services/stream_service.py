@@ -46,16 +46,16 @@ class StreamService:
         self.redis = redis
 
     async def get_verdict_streaming(
-        self, websocket: WebSocket, submission_id: str, current_user
+        self, websocket: WebSocket, submission_id: str, current_user, last_id: str = "0-0"
     ):
         """
-        Simplified streaming for testing: reads from Redis Stream and forwards to WebSocket.
+        Streams verdict updates from Redis Stream and forwards to WebSocket.
+        Supports session recovery by resuming from a specific message ID.
         WebSocket should already be accepted before calling this method.
         """
-        logger.info(f"Starting verdict stream for submission {submission_id}")
+        logger.info(f"Starting verdict stream for submission {submission_id} from ID {last_id}")
 
         stream_key = f"verdict_stream:{submission_id}"
-        last_id = "0-0"
 
         try:
             while True:

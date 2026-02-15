@@ -37,16 +37,22 @@ async def get_current_user(db: SupabaseDbDep, authorization: AuthorizationHeader
 async def authenticate_websocket(websocket: WebSocket, db: AsyncClient):
     """
     WebSocket authentication - call AFTER websocket.accept().
+    Checks the Authorization header first, then falls back to a 'token' query parameter
     Returns user object if valid, None if invalid.
     """
     try:
         authorization = websocket.headers.get("authorization")
+        token = None
 
-        if not authorization:
-            logger.error("WebSocket connection missing Authorization header")
+        if authorization:
+            token = authorization.split(" ")[1]  # remove "Bearer"
+        else:
+            token = websocket.query_params.get("token")
+
+        if not token:
+            logger.error("WebSocket connection missing auth token")
             return None
 
-        token = authorization.split(" ")[1]  # remove "Bearer"
         user_response = await db.auth.get_user(token)
 
         if not user_response.user:
