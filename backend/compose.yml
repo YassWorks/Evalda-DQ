@@ -36,8 +36,7 @@ services:
     volumes:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
-    tmpfs:
-      - /app/shared_temp:size=${SUBMISSIONS_TMPFS_SIZE:-1G},mode=0777,noexec,nosuid,nodev
+      - submissions_vol:/mnt/submissions
     networks:
       - app_network
 
@@ -50,15 +49,14 @@ services:
     command: celery -A app.src.services.worker worker -Q process_submission --concurrency=2 --loglevel=info
     group_add:
       - "${DOCKER_GID:-0}"
+    env_file:
+      - .env
     volumes:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
-    tmpfs:
-      - /app/shared_judging:size=${JUDGING_TMPFS_SIZE:-4G},mode=0777,noexec,nosuid,nodev
+      - judging_vol:/mnt/judging
     networks:
       - app_network
-    environment:
-      - JUDGING_TMPFS_SIZE=${JUDGING_TMPFS_SIZE:-4G}
     depends_on:
       - redis
 
@@ -71,3 +69,24 @@ networks:
 
 volumes:
   redis_data:
+  # ---------------------------------------
+  # --- Volumes inside the host's tmpfs ---
+  # ---------------------------------------
+
+  # --- security checks volume ---
+  submissions_vol:
+    name: submissions_vol
+    driver: local
+    driver_opts:
+      type: "tmpfs"
+      device: "tmpfs"
+      o: "size=${SUBMISSIONS_TMPFS_SIZE:-1G},mode=1777,noexec,nosuid,nodev"  # <-- 1777: (world writable + sticky bit)
+
+  # --- judging pipeline volume ---
+  judging_vol:
+    name: judging_vol
+    driver: local
+    driver_opts:
+      type: "tmpfs"
+      device: "tmpfs"
+      o: "size=${JUDGING_TMPFS_SIZE:-4G},mode=1777,noexec,nosuid,nodev"

@@ -145,7 +145,7 @@ def process_submission(self, job_id: str):
     except JudgeContainerError as exc:
         logger.error(f"[{job_id}] Pipeline failed at {exc.phase}: {exc.message}")
 
-        # Only expose traceback details to the user if the error is from Runner.
+        # only expose traceback details to the user if the error is from "Runner"
         user_message = (
             exc.message
             if exc.phase == "Runner"

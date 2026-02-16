@@ -12,6 +12,9 @@ from app.src.services.builder_service import BuilderService
 logger = get_logger(__name__)
 
 
+_SECURITY_CHECK_PREFIX = "[SECURITY FAIL]"
+
+
 class SecurityCheckError(HTTPException):
     def __init__(self, reason: str):
         super().__init__(status_code=400, detail=f"Security check failed: {reason}")
@@ -24,7 +27,7 @@ class SecurityService:
 
     async def handle_upload_stream(self, file: UploadFile, sub_id: str) -> Path:
         """Streams upload to disk. Returns path to the FILE."""
-        shared_root = Path(settings.SHARED_VOL_MOUNT_POINT)
+        shared_root = Path(settings.SUBMISSIONS_PATH)
         submission_dir = shared_root / sub_id
         tmp_path = submission_dir / "submission.zip"
 
@@ -58,7 +61,9 @@ class SecurityService:
             if e.errno == errno.ENOSPC:
                 logger.error(f"[{sub_id}] tmpfs full during upload stream")
                 shutil.rmtree(submission_dir, ignore_errors=True)
-                raise HTTPException(503, "Server storage is temporarily full. Try again later.")
+                raise HTTPException(
+                    503, "Server storage is temporarily full. Try again later."
+                )
             shutil.rmtree(submission_dir, ignore_errors=True)
             raise e
         except Exception as e:
@@ -78,6 +83,7 @@ class SecurityService:
 
             submission_dir = tmp_path.parent
 
+            # map the submission zip into the container via a volume (see builder_service.run_container)
             container_input_path = f"/sandbox_input/{sub_id}/submission.zip"
 
             # wrap the blocking Docker call in a thread with a timeout
@@ -118,10 +124,8 @@ class SecurityService:
     def _parse_failure_reason(logs: str) -> str:
         """Parses container logs to extract a user-friendly failure reason."""
         for line in logs.strip().splitlines():
-            if "[SECURITY FAIL]" in line:
-                return line.split("[SECURITY FAIL]")[-1].strip()
-            if "FAIL:" in line:
-                return line.split("FAIL:")[-1].strip()
+            if _SECURITY_CHECK_PREFIX in line:
+                return line.split(_SECURITY_CHECK_PREFIX)[-1].strip()
         return "Validation failed (Unknown reason)"
 
     def _cleanup(self, container, submission_dir: Path | None, sub_id: str):

@@ -35,7 +35,7 @@ def fail(reason: str):
     report = {"passed": False, "reason": reason}
     with open("/tmp/result.json", "w") as f:
         json.dump(report, f)
-    # Use stderr so failure reason appears in container logs.
+    # use stderr so failure reason appears in container logs.
     print(f"[SECURITY FAIL] {reason}", file=sys.stderr)
     sys.exit(1)
 
@@ -82,6 +82,7 @@ def check_inner_file_is_text(zf: zipfile.ZipFile, info: zipfile.ZipInfo):
 
 
 def validate_submission(file_path: str):
+    """Performs all security checks on the uploaded ZIP file."""
     check_outer_magic_bytes(file_path)
 
     try:

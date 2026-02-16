@@ -60,11 +60,8 @@ class BuilderService:
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.SANDBOX_CPU_QUOTA,
                 pids_limit=64,
-                tmpfs={
-                    "/tmp": f"size={settings.SANDBOX_TMPFS_SIZE},noexec,nosuid,nodev"
-                },
                 volumes={
-                    settings.SHARED_TMPFS_HOST_PATH: {
+                    settings.SUBMISSIONS_VOLUME_NAME: {
                         "bind": "/sandbox_input",
                         "mode": "ro",
                     },

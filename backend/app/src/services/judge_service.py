@@ -9,6 +9,7 @@ from app.src.settings.settings import settings
 
 logger = get_logger(__name__)
 
+
 _JUDGE_FAIL_PREFIX = "[JUDGE FAIL]"
 
 
@@ -58,7 +59,7 @@ class JudgeService:
             logger.error(f"Docker daemon unavailable: {exc}")
             raise
 
-    def ensure_extractor_image(self):
+    def _ensure_extractor_image(self):
         """Pull the extractor image if it doesn't already exist."""
         image_name = settings.EXTRACTOR_IMAGE_NAME
         try:
@@ -76,12 +77,14 @@ class JudgeService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _job_volume_spec(job_id: str, read_only: bool = False) -> dict:
-        """Return a Docker bind-mount mapping the job subfolder on the host tmpfs to /sandbox."""
+    def _get_volume_mount(read_only: bool = False) -> dict:
+        """
+        Returns the volume spec for mounting the shared tmpfs volume.
+        The container commands must be aware of the job_id subdirectory structure.
+        """
         mode = "ro" if read_only else "rw"
-        host_path = f"{settings.JUDGING_TMPFS_HOST_PATH}/{job_id}"
         return {
-            host_path: {
+            settings.JUDGING_VOLUME_NAME: {
                 "bind": settings.JUDGING_BASE_DIR_CONTAINER,
                 "mode": mode,
             }
@@ -97,15 +100,20 @@ class JudgeService:
         Returns the contents of requirements.txt on success.
         Raises JudgeContainerError on failure.
         """
-        sandbox = settings.JUDGING_BASE_DIR_CONTAINER
+        container_base = settings.JUDGING_BASE_DIR_CONTAINER
+        job_dir = f"{container_base}/{job_id}"
+        submission_zip = f"{job_dir}/submission.zip"
+        code_dir = f"{job_dir}/code"
+        req_file = f"{code_dir}/requirements.txt"
+
         command = (
             f"sh -c '"
-            f"mkdir -p {sandbox}/code && "
-            f"unzip -o {sandbox}/submission.zip -d {sandbox}/code > /dev/null 2>&1 && "
-            f"if [ ! -f {sandbox}/code/requirements.txt ]; then "
+            f"mkdir -p {code_dir} && "
+            f"unzip -o {submission_zip} -d {code_dir} > /dev/null 2>&1 && "
+            f"if [ ! -f {req_file} ]; then "
             f'  echo "[JUDGE FAIL] requirements.txt not found in submission" >&2; exit 1; '
             f"fi && "
-            f"cat {sandbox}/code/requirements.txt"
+            f"cat {req_file}"
             f"'"
         )
 
@@ -122,7 +130,7 @@ class JudgeService:
                 mem_limit=settings.SANDBOX_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.SANDBOX_CPU_QUOTA,
-                volumes=self._job_volume_spec(job_id),
+                volumes=self._get_volume_mount(),
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
@@ -164,15 +172,19 @@ class JudgeService:
 
     def run_builder(self, job_id: str):
         """
-        Install user dependencies from requirements.txt into /sandbox/libs
+        Install user dependencies from requirements.txt into a libs folder
         using uv inside the judge image (network=bridge, online).
         """
-        sandbox = settings.JUDGING_BASE_DIR_CONTAINER
+        container_base = settings.JUDGING_BASE_DIR_CONTAINER
+        job_dir = f"{container_base}/{job_id}"
+        libs_dir = f"{job_dir}/libs"
+        req_file = f"{job_dir}/code/requirements.txt"
+
         command = (
             f"sh -c '"
-            f"mkdir -p {sandbox}/libs && "
-            f"uv pip install -r {sandbox}/code/requirements.txt "
-            f"--target {sandbox}/libs --system"
+            f"mkdir -p {libs_dir} && "
+            f"uv pip install -r {req_file} "
+            f"--target {libs_dir} --system"
             f"'"
         )
 
@@ -189,7 +201,7 @@ class JudgeService:
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
-                volumes=self._job_volume_spec(job_id),
+                volumes=self._get_volume_mount(),
                 tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
             )
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
@@ -225,7 +237,10 @@ class JudgeService:
         Execute the baked-in judge.py inside a locked-down container.
         Returns the parsed JSON verdict dict: {size, accuracy, duration}.
         """
-        sandbox = settings.JUDGING_BASE_DIR_CONTAINER
+        container_base = settings.JUDGING_BASE_DIR_CONTAINER
+        job_dir = f"{container_base}/{job_id}"
+        libs_dir = f"{job_dir}/libs"
+        code_dir = f"{job_dir}/code"
 
         container = None
         try:
@@ -235,15 +250,16 @@ class JudgeService:
                 image=settings.JUDGE_IMAGE_NAME,
                 command="python /app/judge.py",
                 name=f"dqjudge-run-{job_id}",
+                working_dir=code_dir,
                 detach=True,
                 network_mode="none",
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
-                volumes=self._job_volume_spec(job_id),
+                volumes=self._get_volume_mount(read_only=True),
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 environment={
-                    "PYTHONPATH": f"{sandbox}/libs:{sandbox}/code",
+                    "PYTHONPATH": f"{libs_dir}:{code_dir}:$PYTHONPATH",
                 },
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
@@ -298,7 +314,8 @@ class JudgeService:
         for line in logs.strip().splitlines():
             if _JUDGE_FAIL_PREFIX in line:
                 return line.split(_JUDGE_FAIL_PREFIX, 1)[-1].strip()
-        # if no sentinel found, return the last non-empty line or the default.
+
+        # if no prefix found -> return the last non-empty line or the default.
         lines = [l.strip() for l in logs.strip().splitlines() if l.strip()]
         return lines[-1] if lines else default
 

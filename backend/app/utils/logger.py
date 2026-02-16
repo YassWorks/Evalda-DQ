@@ -82,7 +82,6 @@ def get_logger(name: str) -> logging.Logger:
     Get a logger instance.
 
     Usage:
-        from shared.helpers.logger import get_logger
         logger = get_logger(__name__)
         logger.info("Processing...")
 
