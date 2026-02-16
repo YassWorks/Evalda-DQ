@@ -1,12 +1,19 @@
-import time
+import errno
+import shutil
+from pathlib import Path
+
 import redis
+
 from app.src.services.worker.worker import celery_app
 from app.src.settings.settings import settings
+from app.src.db.client import get_sync_client
+from app.src.services.judge_service import (
+    JudgeService,
+    JudgeContainerError,
+)
 from app.utils.logger import get_logger
 
-
 logger = get_logger(__name__)
-
 
 redis_client = redis.Redis(
     host=settings.REDIS_HOST,
@@ -16,86 +23,171 @@ redis_client = redis.Redis(
 )
 
 
+# ---------------------------------------------------------------------------
+# Helpers
+# ---------------------------------------------------------------------------
+
+
+def _stream_update(stream_key: str, status: str, message: str, progress: str, **extra):
+    """Push an update to the Redis verdict stream."""
+    payload = {"status": status, "message": message, "progress": progress, **extra}
+    redis_client.xadd(stream_key, payload)
+
+
+def _get_s3_key(db, job_id: str) -> str:
+    """Fetch the storage path for this submission from the DB."""
+    response = (
+        db.table("submissions").select("s3_key").eq("id", job_id).single().execute()
+    )
+    s3_key = response.data.get("s3_key")
+    if not s3_key:
+        raise ValueError(f"No s3_key found for submission {job_id}")
+    return s3_key
+
+
+def _download_submission(db, s3_key: str, dest: Path):
+    """Download the submission zip from Supabase storage to dest."""
+    data = db.storage.from_(settings.SUBMISSIONS_BUCKET_NAME).download(s3_key)
+    dest.write_bytes(data)
+
+
+# ---------------------------------------------------------------------------
+# Main task
+# ---------------------------------------------------------------------------
+
+
 @celery_app.task(bind=True)
 def process_submission(self, job_id: str):
-    """Celery task to process a submission with mock updates."""
-    ################## DUMMY CODE ####################
+    """Celery task: download, extract, build, and run a submission."""
     stream_key = f"verdict_stream:{job_id}"
+    job_dir = Path(settings.JUDGING_BASE_DIR_WORKER) / job_id
 
     try:
-        # Step 1: Started
-        logger.info(f"Starting processing for job {job_id}")
-        redis_client.xadd(
-            stream_key,
-            {"status": "started", "message": "Job started processing", "progress": "0"},
-        )
-        time.sleep(2)
+        # ------------------------------------------------------------------
+        # Setup: DB client, job directory, download zip
+        # ------------------------------------------------------------------
+        db = get_sync_client()
+        judge_service = JudgeService()
 
-        # Step 2: Downloading test cases
-        logger.info(f"Downloading test cases for job {job_id}")
-        redis_client.xadd(
-            stream_key,
+        logger.info(f"[{job_id}] Creating job directory at {job_dir}")
+        try:
+            job_dir.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            if e.errno == errno.ENOSPC:
+                logger.error(f"[{job_id}] tmpfs full, cannot create job directory")
+                raise RuntimeError("Judging tmpfs is full. Retry later.") from e
+            raise
+
+        _stream_update(stream_key, "processing", "Downloading submission...", "5")
+
+        s3_key = _get_s3_key(db, job_id)
+        zip_path = job_dir / "submission.zip"
+        try:
+            _download_submission(db, s3_key, zip_path)
+        except OSError as e:
+            if e.errno == errno.ENOSPC:
+                logger.error(f"[{job_id}] tmpfs full during submission download")
+                raise RuntimeError("Judging tmpfs is full. Retry later.") from e
+            raise
+        logger.info(f"[{job_id}] Downloaded submission to {zip_path}")
+
+        _stream_update(stream_key, "processing", "Validating submission...", "15")
+
+        # ------------------------------------------------------------------
+        # Phase A -- Extractor (secure unzip + requirements.txt check)
+        # ------------------------------------------------------------------
+        logger.info(f"[{job_id}] Starting Extractor phase.")
+        requirements_txt = judge_service.run_extractor(job_id)
+        logger.info(f"[{job_id}] Extractor passed. Requirements:\n{requirements_txt}")
+
+        _stream_update(stream_key, "processing", "Installing dependencies...", "30")
+
+        # ------------------------------------------------------------------
+        # Phase B -- Builder (install deps with uv)
+        # ------------------------------------------------------------------
+        logger.info(f"[{job_id}] Starting Builder phase.")
+        judge_service.run_builder(job_id)
+
+        _stream_update(stream_key, "processing", "Running evaluation...", "55")
+
+        # ------------------------------------------------------------------
+        # Phase C -- Runner (execute judge.py)
+        # ------------------------------------------------------------------
+        logger.info(f"[{job_id}] Starting Runner phase.")
+        verdict = judge_service.run_runner(job_id)
+
+        # ------------------------------------------------------------------
+        # Result: update DB and stream
+        # ------------------------------------------------------------------
+        db.table("submissions").update(
             {
-                "status": "processing",
-                "message": "Downloading test cases",
-                "progress": "25",
-            },
-        )
-        time.sleep(2)
+                "status": "accepted",
+                "size": verdict.get("size"),
+                "accuracy": verdict.get("accuracy"),
+                "duration": verdict.get("duration"),
+            }
+        ).eq("id", job_id).execute()
 
-        # Step 3: Running tests
-        logger.info(f"Running tests for job {job_id}")
-        redis_client.xadd(
+        _stream_update(
             stream_key,
-            {
-                "status": "processing",
-                "message": "Running test case 1/3",
-                "progress": "50",
-            },
-        )
-        time.sleep(2)
-
-        redis_client.xadd(
-            stream_key,
-            {
-                "status": "processing",
-                "message": "Running test case 2/3",
-                "progress": "65",
-            },
-        )
-        time.sleep(2)
-
-        redis_client.xadd(
-            stream_key,
-            {
-                "status": "processing",
-                "message": "Running test case 3/3",
-                "progress": "80",
-            },
-        )
-        time.sleep(2)
-
-        # Step 4: Completed
-        logger.info(f"Completed processing for job {job_id}")
-        redis_client.xadd(
-            stream_key,
-            {
-                "status": "completed",
-                "message": "All tests passed!",
-                "progress": "100",
-                "verdict": "ACCEPTED",
-            },
+            "accepted",
+            "Evaluation complete.",
+            "100",
+            verdict="ACCEPTED",
+            size=str(verdict.get("size", "")),
+            accuracy=str(verdict.get("accuracy", "")),
+            duration=str(verdict.get("duration", "")),
         )
 
-        return {"job_id": job_id, "status": "success"}
+        logger.info(f"[{job_id}] Submission processed successfully.")
+        return {"job_id": job_id, "status": "success", "verdict": verdict}
 
-    except Exception as e:
-        logger.error(f"Error processing submission {job_id}: {e}")
-        redis_client.xadd(
-            stream_key,
-            {"status": "failed", "message": f"Error: {str(e)}", "progress": "0"},
+    except JudgeContainerError as exc:
+        logger.error(f"[{job_id}] Pipeline failed at {exc.phase}: {exc.message}")
+
+        # Only expose traceback details to the user if the error is from Runner.
+        user_message = (
+            exc.message
+            if exc.phase == "Runner"
+            else f"Submission processing failed at {exc.phase} stage."
         )
-        raise e
+
+        try:
+            db.table("submissions").update({"status": "rejected"}).eq(
+                "id", job_id
+            ).execute()
+        except Exception:
+            logger.error(
+                f"[{job_id}] Failed to update DB status to 'rejected'.", exc_info=True
+            )
+
+        _stream_update(stream_key, "rejected", user_message, "0")
+        raise exc
+
+    except Exception as exc:
+        logger.error(f"[{job_id}] Unexpected error: {exc}", exc_info=True)
+
+        try:
+            db = get_sync_client()
+            db.table("submissions").update({"status": "rejected"}).eq(
+                "id", job_id
+            ).execute()
+        except Exception:
+            logger.error(
+                f"[{job_id}] Failed to update DB status after unexpected error.",
+                exc_info=True,
+            )
+
+        _stream_update(stream_key, "rejected", "An internal error occurred.", "0")
+        raise exc
+
     finally:
-        # Keep stream for 1 hour
+        if job_dir.exists():
+            try:
+                shutil.rmtree(job_dir)
+                logger.info(f"[{job_id}] Cleaned up job directory {job_dir}")
+            except Exception as cleanup_exc:
+                logger.error(
+                    f"[{job_id}] Failed to clean up job directory: {cleanup_exc}"
+                )
         redis_client.expire(stream_key, 3600)

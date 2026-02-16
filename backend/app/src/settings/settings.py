@@ -25,15 +25,32 @@ class Settings:
     SANDBOX_CPU_QUOTA: int = int(
         os.getenv("SANDBOX_CPU_QUOTA", "50000")
     )  # --> half a core
-    SHARED_VOL_NAME: str = os.getenv("SHARED_VOL_NAME", "submission_vault")
-    SHARED_VOL_MOUNT_POINT: str = os.getenv(
-        "SHARED_VOL_MOUNT_POINT", "/app/shared_temp"
+
+    # tmpfs-backed mount paths (host-side for spawned containers)
+    SHARED_TMPFS_HOST_PATH: str = os.getenv(
+        "SHARED_TMPFS_HOST_PATH", "/app/shared_temp"
     )
+    SUBMISSIONS_TMPFS_SIZE: str = os.getenv("SUBMISSIONS_TMPFS_SIZE", "1G")
 
     # 100ms (docker default)
     CONTAINER_CPU_PERIOD: int = 100_000
 
-    SANDBOX_TMPFS_SIZE: str = os.getenv("SANDBOX_TMPFS_SIZE", "50M")  # <-- 50 mb
+    SANDBOX_TMPFS_SIZE: str = os.getenv("SANDBOX_TMPFS_SIZE", "50M")
+
+    # --- judging pipeline settings ---
+    JUDGE_IMAGE_NAME: str = os.getenv("JUDGE_IMAGE_NAME", "dqjudge-judge")
+    JUDGE_TIMEOUT_SECONDS: int = int(os.getenv("JUDGE_TIMEOUT_SECONDS", "120"))
+    JUDGE_MEM_LIMIT: str = os.getenv("JUDGE_MEM_LIMIT", "1g")
+    JUDGE_CPU_QUOTA: int = int(os.getenv("JUDGE_CPU_QUOTA", "100000"))  # --> 1 core
+
+    JUDGING_TMPFS_HOST_PATH: str = os.getenv(
+        "JUDGING_TMPFS_HOST_PATH", "/app/shared_judging"
+    )
+    JUDGING_TMPFS_SIZE: str = os.getenv("JUDGING_TMPFS_SIZE", "4G")
+    JUDGING_BASE_DIR_WORKER: str = "/app/shared_judging"
+    JUDGING_BASE_DIR_CONTAINER: str = "/sandbox"
+
+    EXTRACTOR_IMAGE_NAME: str = os.getenv("EXTRACTOR_IMAGE_NAME", "python:3.10-slim")
 
     MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # --> 50 mb
     CHUNK_SIZE: int = 1024 * 1024
@@ -45,7 +62,12 @@ class Settings:
 
     REDIS_URL: str = f"redis://:{REDIS_PASSWORD}@{REDIS_HOST}:{REDIS_PORT}/0"
 
-    JOB_CONCURRENCY: int = 5  # --> # jobs to run in prallel using celery
+    JOB_CONCURRENCY: int = int(
+        os.getenv("JOB_CONCURRENCY", 5)
+    )  # --> # jobs to run in parallel using celery
+
+    # --- frontend/cors settings ---
+    FRONTEND_URL: str = os.getenv("FRONTEND_URL", "*")
 
 
 settings = Settings()

@@ -1,17 +1,5 @@
 services:
   # ---------------------------------------------------------------------------
-  # Init Service (Permissions)
-  # ---------------------------------------------------------------------------
-  shared-temp-init:
-    image: alpine:3.20
-    command: ["sh", "-c", "mkdir -p /shared && chmod 0777 /shared"]
-    volumes:
-      - submission_vault:/shared
-    restart: "no"
-    networks:
-      - app_network
-
-  # ---------------------------------------------------------------------------
   # Redis
   # ---------------------------------------------------------------------------
   redis:
@@ -43,14 +31,13 @@ services:
     env_file:
       - .env
     depends_on:
-      shared-temp-init:
-        condition: service_completed_successfully
       redis:
         condition: service_started
     volumes:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
-      - submission_vault:/app/shared_temp
+    tmpfs:
+      - /app/shared_temp:size=${SUBMISSIONS_TMPFS_SIZE:-1G},mode=0777,noexec,nosuid,nodev
     networks:
       - app_network
 
@@ -66,13 +53,14 @@ services:
     volumes:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
-      # TODO: add here the volume you need to process the submission
-    env_file:
-      - .env
-    depends_on:
-      - redis
+    tmpfs:
+      - /app/shared_judging:size=${JUDGING_TMPFS_SIZE:-4G},mode=0777,noexec,nosuid,nodev
     networks:
       - app_network
+    environment:
+      - JUDGING_TMPFS_SIZE=${JUDGING_TMPFS_SIZE:-4G}
+    depends_on:
+      - redis
 
 # ---------------------------------------------------------------------------
 # Networks and Volumes
@@ -82,6 +70,4 @@ networks:
     driver: bridge
 
 volumes:
-  submission_vault:
-    name: submission_vault
   redis_data:

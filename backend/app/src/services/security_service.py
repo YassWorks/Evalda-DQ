@@ -1,4 +1,5 @@
 import asyncio
+import errno
 import shutil
 from pathlib import Path
 
@@ -53,6 +54,13 @@ class SecurityService:
 
             logger.info(f"[{sub_id}] Buffered {total_size} bytes")
             return tmp_path
+        except OSError as e:
+            if e.errno == errno.ENOSPC:
+                logger.error(f"[{sub_id}] tmpfs full during upload stream")
+                shutil.rmtree(submission_dir, ignore_errors=True)
+                raise HTTPException(503, "Server storage is temporarily full. Try again later.")
+            shutil.rmtree(submission_dir, ignore_errors=True)
+            raise e
         except Exception as e:
             shutil.rmtree(submission_dir, ignore_errors=True)
             raise e

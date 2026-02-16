@@ -11,7 +11,10 @@ logger = get_logger(__name__)
 
 
 class BuilderService:
-    """Handles Docker operations for sandbox container management."""
+    """
+    Handles Docker operations for sandbox container management.
+    This is only used for the security check before storing the .zip file.
+    """
 
     def __init__(self):
         self._client: docker.DockerClient | None = None
@@ -57,9 +60,14 @@ class BuilderService:
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.SANDBOX_CPU_QUOTA,
                 pids_limit=64,
-                tmpfs={"/tmp": f"size={settings.SANDBOX_TMPFS_SIZE},noexec,nosuid,nodev"},
+                tmpfs={
+                    "/tmp": f"size={settings.SANDBOX_TMPFS_SIZE},noexec,nosuid,nodev"
+                },
                 volumes={
-                    settings.SHARED_VOL_NAME: {"bind": "/sandbox_input", "mode": "ro"},
+                    settings.SHARED_TMPFS_HOST_PATH: {
+                        "bind": "/sandbox_input",
+                        "mode": "ro",
+                    },
                 },
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
