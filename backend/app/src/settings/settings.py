@@ -33,6 +33,8 @@ class Settings:
     # 100ms (docker default)
     CONTAINER_CPU_PERIOD: int = 100_000
 
+    SANDBOX_TMPFS_SIZE: str = os.getenv("SANDBOX_TMPFS_SIZE", "50M")  # <-- 50 mb
+
     MAX_UPLOAD_SIZE: int = 50 * 1024 * 1024  # --> 50 mb
     CHUNK_SIZE: int = 1024 * 1024
 
