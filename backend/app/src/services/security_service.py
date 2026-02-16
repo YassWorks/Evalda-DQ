@@ -118,11 +118,20 @@ class SecurityService:
 
     def _cleanup(self, container, submission_dir: Path | None, sub_id: str):
         """Cleans up Docker container and temporary files."""
-        self.builder_service.remove_container(container)
-
-        if submission_dir:
+        # attempt container cleanup first
+        if container:
             try:
-                shutil.rmtree(submission_dir, ignore_errors=True)
-                logger.debug(f"[{sub_id}] Cleaned up temp dir {submission_dir}")
+                self.builder_service.remove_container(container)
+                logger.debug(f"[{sub_id}] Removed container")
             except Exception as e:
-                logger.error(f"[{sub_id}] Failed to cleanup temp dir: {e}")
+                logger.error(f"[{sub_id}] Failed to remove container: {e}")
+
+        # attempt directory cleanup
+        if submission_dir and submission_dir.exists():
+            try:
+                shutil.rmtree(submission_dir, ignore_errors=False)
+                logger.info(f"[{sub_id}] Cleaned up temp dir {submission_dir}")
+            except Exception as e:
+                logger.error(
+                    f"[{sub_id}] Failed to cleanup temp dir: {e}", exc_info=True
+                )

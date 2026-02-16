@@ -81,5 +81,5 @@ class BuilderService:
         if container:
             try:
                 container.remove(force=True)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning(f"Failed to remove container {container.id}: {exc}")
