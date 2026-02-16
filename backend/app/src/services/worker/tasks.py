@@ -1,3 +1,4 @@
+import time
 import redis
 from app.src.services.worker.worker import celery_app
 from app.src.settings.settings import settings
@@ -18,8 +19,7 @@ redis_client = redis.Redis(
 @celery_app.task(bind=True)
 def process_submission(self, job_id: str):
     """Celery task to process a submission with mock updates."""
-    import time
-
+    ################## DUMMY CODE ####################
     stream_key = f"verdict_stream:{job_id}"
 
     try:

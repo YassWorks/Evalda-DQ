@@ -53,6 +53,7 @@ class StreamService:
         Supports session recovery by resuming from a specific message ID.
         WebSocket should already be accepted before calling this method.
         """
+        ################## DUMMY CODE ####################
         logger.info(f"Starting verdict stream for submission {submission_id} from ID {last_id}")
 
         stream_key = f"verdict_stream:{submission_id}"
