@@ -1,63 +1,63 @@
-"""
-DO-judge — FastAPI application entry point.
-
-Start the server with:
-    uvicorn main:app --reload --port 8000
-"""
-
-from contextlib import asynccontextmanager
-
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from contextlib import asynccontextmanager
+from supabase import acreate_client
+from app.src.routers import submissions, verdict
+from app.utils.logger import get_logger
+from app.src.settings.settings import settings
+import redis.asyncio as aioredis
 
-from app.src.config import get_settings
-from app.src.dependencies import close_redis, init_redis
-from app.src.routes.submit import router as submit_router
-from app.src.routes.stream import router as stream_router
 
-
-# ── Lifespan ────────────────────────────────────────────────
+logger = get_logger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Manage application-level resources (Redis pool, etc.)."""
-    await init_redis()
-    yield
-    await close_redis()
+    """Creates a singleton Supabase client at app startup and stores it in app.state."""
+    logger.info("Starting up the application...")
 
+    try:
+        # create the db client and redis pool and store them in app.state for global access
+        app.state.db = await acreate_client(
+            settings.SUPABASE_URL, settings.SUPABASE_KEY
+        )
+        logger.info("Supabase client created successfully.")
 
-# ── App ─────────────────────────────────────────────────────
+        app.state.redis_pool = aioredis.ConnectionPool.from_url(
+            settings.REDIS_URL, decode_responses=True
+        )
+        logger.info("Redis connection pool created successfully.")
 
-settings = get_settings()
+    except Exception as e:
+        logger.error(f"Error creating Supabase client: {e}")
+        raise e
+
+    yield  # <-- app runs here
+
+    logger.info("Shutting down the application...")
+    await app.state.redis_pool.disconnect()
+
 
 app = FastAPI(
-    title="DO-judge API",
-    description="Automated code competition judging platform",
-    version="0.1.0",
+    title="DO-judge-backend",
     lifespan=lifespan,
+    openapi_url=None,
+    docs_url=None,
+    redoc_url=None,
 )
 
-# ── CORS ────────────────────────────────────────────────────
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[settings.frontend_url],
-    allow_credentials=True,
-    allow_methods=["GET", "POST"],
-    allow_headers=["Authorization", "Content-Type"],
-    expose_headers=["X-Submission-Id"],
+    allow_origins=[settings.FRONTEND_URL],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
-# ── Routers ─────────────────────────────────────────────────
-
-app.include_router(submit_router)
-app.include_router(stream_router)
+app.include_router(submissions.router)
+app.include_router(verdict.router)
 
 
-# ── Health check ────────────────────────────────────────────
-
-
-@app.get("/health", tags=["meta"])
-async def health():
+@app.get("/health")
+def health_check():
     return {"status": "ok"}

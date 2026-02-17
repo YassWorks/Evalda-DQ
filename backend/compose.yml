@@ -1,0 +1,92 @@
+services:
+  # ---------------------------------------------------------------------------
+  # Redis
+  # ---------------------------------------------------------------------------
+  redis:
+    image: redis:7.2-alpine
+    container_name: secure_redis
+    command: ["redis-server", "/usr/local/etc/redis/redis.conf", "--requirepass", "${REDIS_PASSWORD}"]
+    volumes:
+      - ./redis/redis.conf:/usr/local/etc/redis/redis.conf
+      - redis_data:/data
+    ports:
+      - "6379:6379"
+    env_file:
+      - .env
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Backend
+  # ---------------------------------------------------------------------------
+  dq-backend:
+    container_name: dq-backend
+    build:
+      context: .
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --ws websockets
+    group_add:
+      - "${DOCKER_GID:-0}"
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      redis:
+        condition: service_started
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+      - submissions_vol:/mnt/submissions
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
+  # Worker
+  # ---------------------------------------------------------------------------
+  worker:
+    build: .
+    container_name: celery_worker
+    command: celery -A app.src.services.worker worker -Q process_submission --concurrency=2 --loglevel=info
+    group_add:
+      - "${DOCKER_GID:-0}"
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock
+      - judging_vol:/mnt/judging
+    networks:
+      - app_network
+    depends_on:
+      - redis
+
+# ---------------------------------------------------------------------------
+# Networks and Volumes
+# ---------------------------------------------------------------------------
+networks:
+  app_network:
+    driver: bridge
+
+volumes:
+  redis_data:
+  # ---------------------------------------
+  # --- Volumes inside the host's tmpfs ---
+  # ---------------------------------------
+
+  # --- security checks volume ---
+  submissions_vol:
+    name: submissions_vol
+    driver: local
+    driver_opts:
+      type: "tmpfs"
+      device: "tmpfs"
+      o: "size=${SUBMISSIONS_TMPFS_SIZE:-1G},mode=1777,noexec,nosuid,nodev"  # <-- 1777: (world writable + sticky bit)
+
+  # --- judging pipeline volume ---
+  judging_vol:
+    name: judging_vol
+    driver: local
+    driver_opts:
+      type: "tmpfs"
+      device: "tmpfs"
+      o: "size=${JUDGING_TMPFS_SIZE:-4G},mode=1777,noexec,nosuid,nodev"

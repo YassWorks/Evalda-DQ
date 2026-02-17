@@ -11,6 +11,19 @@ DROP FUNCTION IF EXISTS public.handle_new_user ();
 
 DROP FUNCTION IF EXISTS public.handle_updated_at ();
 
+DROP FUNCTION IF EXISTS public.is_admin ();
+
+DROP FUNCTION IF EXISTS public.protect_role_on_update ();
+
+DROP FUNCTION IF EXISTS public.enforce_default_role_on_insert ();
+
+DROP TYPE IF EXISTS public.user_role;
+
+-------------------------------
+-- Types
+-------------------------------
+CREATE TYPE public.user_role AS ENUM ('user', 'admin');
+
 -------------------------------
 -- Tables
 -------------------------------
@@ -30,6 +43,7 @@ CREATE TABLE public.profiles (
     id UUID REFERENCES auth.users(id) ON DELETE CASCADE PRIMARY KEY,
     team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
     email TEXT NOT NULL,
+    role public.user_role NOT NULL DEFAULT 'user',
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -62,6 +76,8 @@ CREATE TRIGGER handle_updated_at
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_updated_at();
 
+--------------------------------------------------------------
+
 -- Auto-create profile on user signup
 CREATE OR REPLACE FUNCTION public.handle_new_user()
 RETURNS TRIGGER AS $$
@@ -76,6 +92,82 @@ CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_new_user();
+
+--------------------------------------------------------------
+
+-- Check if the current user is an admin
+CREATE OR REPLACE FUNCTION public.is_admin()
+RETURNS BOOLEAN AS $$
+BEGIN
+    RETURN EXISTS (
+        SELECT 1 FROM public.profiles
+        WHERE id = auth.uid() AND role = 'admin'
+    );
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+-- Protect role column: block role changes unless caller is admin or service_role
+CREATE OR REPLACE FUNCTION public.protect_role_on_update()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- If role isn't changing, allow the update
+    IF NEW.role = OLD.role THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow postgres superuser (Supabase dashboard) to change roles
+    IF session_user = 'postgres' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow service_role (backend/admin SDK) to change roles
+    IF current_setting('role', true) = 'service_role' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow existing admins to change roles
+    IF public.is_admin() THEN
+        RETURN NEW;
+    END IF;
+
+    -- Block everyone else
+    RAISE EXCEPTION 'Only admins can change user roles';
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER protect_role_on_update
+    BEFORE UPDATE ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.protect_role_on_update();
+
+--------------------------------------------------------------
+
+-- Defense-in-depth: force role = 'user' for non-service-role inserts
+CREATE OR REPLACE FUNCTION public.enforce_default_role_on_insert()
+RETURNS TRIGGER AS $$
+BEGIN
+    -- Allow postgres superuser (Supabase dashboard) to set any role
+    IF session_user = 'postgres' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Allow service_role (backend/admin SDK) to set any role
+    IF current_setting('role', true) = 'service_role' THEN
+        RETURN NEW;
+    END IF;
+
+    -- Force role to 'user' for everyone else
+    NEW.role := 'user';
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
+CREATE TRIGGER enforce_default_role_on_insert
+    BEFORE INSERT ON public.profiles
+    FOR EACH ROW
+    EXECUTE FUNCTION public.enforce_default_role_on_insert();
+
+--------------------------------------------------------------
 
 -- Securely join a team using a code without exposing the whole table
 CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
@@ -105,8 +197,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Ensure authenticated users can call the function
-GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
+
 -- Securely leave a team with ownership transfer or cleanup
 CREATE OR REPLACE FUNCTION public.leave_team()
 RETURNS VOID AS $$
@@ -142,8 +233,47 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
--- Ensure authenticated users can call the function
-GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
+--------------------------------------------------------------
+
+-- Securely kick a member from a team (team leader only)
+CREATE OR REPLACE FUNCTION public.kick_member(member_id UUID)
+RETURNS VOID AS $$
+DECLARE
+    leader_team_id UUID;
+    member_team_id UUID;
+    leader_creator_id UUID;
+BEGIN
+    -- Get the leader's team and verify they are the creator
+    SELECT team_id INTO leader_team_id FROM public.profiles WHERE id = auth.uid();
+    
+    IF leader_team_id IS NULL THEN
+        RAISE EXCEPTION 'You are not in a team';
+    END IF;
+
+    -- Verify the leader is the creator of their team
+    SELECT creator_id INTO leader_creator_id FROM public.teams WHERE id = leader_team_id;
+    
+    IF leader_creator_id != auth.uid() THEN
+        RAISE EXCEPTION 'Only the team leader can kick members';
+    END IF;
+
+    -- Get the member's team
+    SELECT team_id INTO member_team_id FROM public.profiles WHERE id = member_id;
+
+    -- Verify the member is in the same team
+    IF member_team_id != leader_team_id THEN
+        RAISE EXCEPTION 'Member is not in your team';
+    END IF;
+
+    -- Prevent kicking yourself
+    IF member_id = auth.uid() THEN
+        RAISE EXCEPTION 'Cannot kick yourself. Use leave team instead.';
+    END IF;
+
+    -- Remove the member from the team
+    UPDATE public.profiles SET team_id = NULL WHERE id = member_id;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
 
 -------------------------------
 -- RLS
@@ -157,7 +287,43 @@ CREATE POLICY "Public profiles are viewable by everyone" ON public.profiles FOR
 SELECT USING (true);
 
 CREATE POLICY "Users can update own profile" ON public.profiles FOR
-UPDATE USING (auth.uid () = id);
+UPDATE
+    USING (auth.uid () = id)
+    WITH CHECK (
+        auth.uid () = id
+        AND (
+            role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+            OR public.is_admin()
+        )
+    );
+
+CREATE POLICY "Team leader can update member profiles" ON public.profiles FOR
+UPDATE
+    USING (
+        EXISTS (
+            SELECT 1
+            FROM public.teams t
+            WHERE t.id = profiles.team_id
+            AND t.creator_id = auth.uid()
+        )
+    )
+    WITH CHECK (
+        EXISTS (
+            SELECT 1
+            FROM public.teams t
+            WHERE t.id = profiles.team_id
+            AND t.creator_id = auth.uid()
+        )
+        AND (
+            role = (SELECT p.role FROM public.profiles p WHERE p.id = profiles.id)
+            OR public.is_admin()
+        )
+    );
+
+CREATE POLICY "Admins have full access to profiles" ON public.profiles
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
 
 -- Teams: Strictly private - only members and creators can see
 CREATE POLICY "Team members and creator can view their team" ON public.teams FOR
@@ -192,9 +358,29 @@ UPDATE USING (
     )
 );
 
+CREATE POLICY "Admins have full access to teams" ON public.teams
+    FOR ALL
+    USING (public.is_admin())
+    WITH CHECK (public.is_admin());
+
 -------------------------------
 -- Permissions
 -------------------------------
+
+-- Functions
+GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.protect_role_on_update() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.enforce_default_role_on_insert() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
+
+GRANT EXECUTE ON FUNCTION public.kick_member(UUID) TO authenticated;
+
+-- Tables
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO service_role;

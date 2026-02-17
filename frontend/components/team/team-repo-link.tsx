@@ -24,7 +24,7 @@ interface TeamRepoLinkProps {
 export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
   const [repoUrl, setRepoUrl] = useState(currentRepoLink || "");
   const [updatingRepo, setUpdatingRepo] = useState(false);
-  const [error, setError] = useState("");
+
   const router = useRouter();
 
   const isValidGithubUrl = (url: string): boolean => {
@@ -50,7 +50,7 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
     }
 
     setUpdatingRepo(true);
-    setError("");
+
     const supabase = createClient();
 
     const { error: updateError } = await supabase
@@ -59,7 +59,7 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
       .eq("id", teamId);
 
     if (updateError) {
-      setError("Failed to update repo link: " + updateError.message);
+
       toast.error("Failed to update", {
         description: updateError.message,
       });
@@ -77,13 +77,13 @@ export function TeamRepoLink({ teamId, currentRepoLink }: TeamRepoLinkProps) {
           <Github className="h-4 w-4" />
           Repository
         </CardTitle>
-        <CardDescription className="text-xs">
-          Link your team's GitHub repository
+        <CardDescription>
+          Link your team&apos;s GitHub repository
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="space-y-2">
-          <Label htmlFor="repo-url" className="text-xs">
+          <Label htmlFor="repo-url">
             GitHub Repo URL
           </Label>
           <div className="flex gap-2">

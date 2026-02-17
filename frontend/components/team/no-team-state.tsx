@@ -8,7 +8,7 @@ export function NoTeamState() {
       <div className="text-center space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Team Dashboard</h1>
         <p className="text-muted-foreground">
-          You're not part of a team yet. Create a new team or join an existing one.
+          You&apos;re not part of a team yet. Create a new team or join an existing one.
         </p>
       </div>
 

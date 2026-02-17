@@ -1,0 +1,48 @@
+export type Role = "user" | "admin";
+
+export type SubmissionStatus =
+  | "pending"
+  | "processing"
+  | "accepted"
+  | "rejected";
+
+export interface Profile {
+  id: string;
+  team_id: string | null;
+  email: string;
+  role: Role;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Team {
+  id: string;
+  name: string;
+  join_code: string;
+  submissions_count: number;
+  best_score: number;
+  creator_id: string;
+  github_repo_link: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TeamMember {
+  id: string;
+  email: string;
+  role: Role;
+  created_at: string;
+}
+
+export interface Submission {
+  id: string;
+  user_id: string;
+  team_id: string | null;
+  s3_key: string | null;
+  status: SubmissionStatus;
+  size: number;
+  latency: number;
+  accuracy: number;
+  final_score: number;
+  created_at: string;
+}
