@@ -1,4 +1,3 @@
-import json
 import os
 import sys
 import zipfile
@@ -37,8 +36,7 @@ def fail(reason: str):
 
 
 def succeed():
-    """Writes success message to stdout and exits with code 0."""
-    print("[SECURITY PASS] Verification successful", file=sys.stdout)
+    """Exits with code 0."""
     sys.exit(0)
 
 

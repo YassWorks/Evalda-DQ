@@ -7,10 +7,8 @@ import redis
 from app.src.services.worker.worker import celery_app
 from app.src.settings.settings import settings
 from app.src.db.client import get_sync_client
-from app.src.services.judge_service import (
-    JudgeService,
-    JudgeContainerError,
-)
+from app.src.services.judge_service import JudgeContainerError, JudgeService
+from app.src.services.docker_service import DockerService
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -22,10 +20,7 @@ redis_client = redis.Redis(
     decode_responses=True,
 )
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# --- Helpers ---
 
 
 def _stream_update(stream_key: str, status: str, message: str, progress: str, **extra):
@@ -51,11 +46,6 @@ def _download_submission(db, s3_key: str, dest: Path):
     dest.write_bytes(data)
 
 
-# ---------------------------------------------------------------------------
-# Main task
-# ---------------------------------------------------------------------------
-
-
 @celery_app.task(bind=True)
 def process_submission(self, job_id: str):
     """Celery task: download, extract, build, and run a submission."""
@@ -67,7 +57,7 @@ def process_submission(self, job_id: str):
         # Setup: DB client, job directory, download zip
         # ------------------------------------------------------------------
         db = get_sync_client()
-        judge_service = JudgeService()
+        judge_service = JudgeService(DockerService())
 
         logger.info(f"[{job_id}] Creating job directory at {job_dir}")
         try:
@@ -149,12 +139,7 @@ def process_submission(self, job_id: str):
     except JudgeContainerError as exc:
         logger.error(f"[{job_id}] Pipeline failed at {exc.phase}: {exc.message}")
 
-        # only expose traceback details to the user if the error is from "Runner"
-        user_message = (
-            exc.message
-            if exc.phase == "Runner"
-            else f"Submission processing failed at {exc.phase} stage."
-        )
+        user_message = f"Submission processing failed. Submission rejected."
 
         try:
             db.table("submissions").update({"status": "rejected"}).eq(

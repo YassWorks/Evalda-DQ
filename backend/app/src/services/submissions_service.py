@@ -3,7 +3,11 @@ from fastapi import HTTPException, Depends
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
-from app.src.services.security_service import SecurityService, SecurityCheckError
+from app.src.services.security_service import (
+    SecurityService,
+    SecurityCheckError,
+    get_security_service,
+)
 from app.src.services.worker.tasks import process_submission
 from app.src.db.client import SupabaseDbDep
 from supabase import AsyncClient
@@ -210,13 +214,9 @@ class SubmissionsService:
             raise HTTPException(500, "Failed to queue submission for evaluation.")
 
 
-def get_security_service():
-    """Dependency provider for SecurityService."""
-    return SecurityService()
-
-
 def get_submission_service(
-    db: SupabaseDbDep, security_service=Depends(get_security_service)
+    db: SupabaseDbDep, security_service: SecurityService = Depends(get_security_service)
 ) -> SubmissionsService:
     """Dependency provider for SubmissionsService."""
     return SubmissionsService(db, security_service)
+
