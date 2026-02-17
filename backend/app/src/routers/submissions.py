@@ -29,6 +29,15 @@ async def get_team_sub(
     return await submissions_service.get_team_submissions(current_user)
 
 
+@router.get("/remaining")
+async def get_submissions_remaining(
+    current_user=Depends(get_current_user),
+    submissions_service: SubmissionsService = Depends(get_submission_service),
+):
+    """Returns how many submission attempts the current user's team has left."""
+    return await submissions_service.get_submissions_remaining(current_user)
+
+
 @router.post("")
 async def submit_solution(
     file: UploadFile = File(...),

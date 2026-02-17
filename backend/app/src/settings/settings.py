@@ -8,7 +8,7 @@ class Settings:
     SUPABASE_URL: str = os.getenv("SUPABASE_URL")
     SUPABASE_KEY: str = os.getenv("SUPABASE_KEY")
 
-    MAX_SUBMISSIONS_PER_TEAM: int = 3
+    MAX_SUBMISSIONS_PER_TEAM: int = 20
     PREFIX: str = "~/app/.cache/dqjudge"
 
     DEFAULT_PATHS: dict = {"logs": str(Path(f"{PREFIX}/logs").expanduser())}
