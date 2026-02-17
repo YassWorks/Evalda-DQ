@@ -5,6 +5,8 @@ DROP TABLE IF EXISTS public.profiles;
 
 DROP TABLE IF EXISTS public.teams;
 
+DROP FUNCTION IF EXISTS public.increment_submission_count (UUID);
+
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
 
 DROP FUNCTION IF EXISTS public.handle_new_user ();
@@ -58,6 +60,19 @@ CREATE UNIQUE INDEX idx_teams_join_code ON public.teams (join_code);
 -------------------------------
 -- Functions & Triggers
 -------------------------------
+create or replace function public.increment_submission_count(team_id uuid)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+    update public.teams
+    set submissions_count = submissions_count + 1
+    where id = team_id;
+$$;
+
+--------------------------------------------------------------
+
 CREATE OR REPLACE FUNCTION public.handle_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -66,12 +81,12 @@ BEGIN
 END;
 $$ language 'plpgsql';
 
-CREATE TRIGGER handle_updated_at
+CREATE TRIGGER handle_updated_at_profiles
     BEFORE UPDATE ON public.profiles
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_updated_at();
 
-CREATE TRIGGER handle_updated_at
+CREATE TRIGGER handle_updated_at_teams
     BEFORE UPDATE ON public.teams
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_updated_at();
@@ -197,7 +212,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
-
 -- Securely leave a team with ownership transfer or cleanup
 CREATE OR REPLACE FUNCTION public.leave_team()
 RETURNS VOID AS $$
@@ -287,43 +301,54 @@ CREATE POLICY "Public profiles are viewable by everyone" ON public.profiles FOR
 SELECT USING (true);
 
 CREATE POLICY "Users can update own profile" ON public.profiles FOR
-UPDATE
-    USING (auth.uid () = id)
-    WITH CHECK (
+UPDATE USING (auth.uid () = id)
+WITH
+    CHECK (
         auth.uid () = id
         AND (
-            role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
-            OR public.is_admin()
+            role = (
+                SELECT p.role
+                FROM public.profiles p
+                WHERE
+                    p.id = auth.uid ()
+            )
+            OR public.is_admin ()
         )
     );
 
 CREATE POLICY "Team leader can update member profiles" ON public.profiles FOR
-UPDATE
-    USING (
-        EXISTS (
-            SELECT 1
-            FROM public.teams t
-            WHERE t.id = profiles.team_id
-            AND t.creator_id = auth.uid()
-        )
+UPDATE USING (
+    EXISTS (
+        SELECT 1
+        FROM public.teams t
+        WHERE
+            t.id = profiles.team_id
+            AND t.creator_id = auth.uid ()
     )
-    WITH CHECK (
+)
+WITH
+    CHECK (
         EXISTS (
             SELECT 1
             FROM public.teams t
-            WHERE t.id = profiles.team_id
-            AND t.creator_id = auth.uid()
+            WHERE
+                t.id = profiles.team_id
+                AND t.creator_id = auth.uid ()
         )
         AND (
-            role = (SELECT p.role FROM public.profiles p WHERE p.id = profiles.id)
-            OR public.is_admin()
+            role = (
+                SELECT p.role
+                FROM public.profiles p
+                WHERE
+                    p.id = profiles.id
+            )
+            OR public.is_admin ()
         )
     );
 
-CREATE POLICY "Admins have full access to profiles" ON public.profiles
-    FOR ALL
-    USING (public.is_admin())
-    WITH CHECK (public.is_admin());
+CREATE POLICY "Admins have full access to profiles" ON public.profiles FOR ALL USING (public.is_admin ())
+WITH
+    CHECK (public.is_admin ());
 
 -- Teams: Strictly private - only members and creators can see
 CREATE POLICY "Team members and creator can view their team" ON public.teams FOR
@@ -358,10 +383,9 @@ UPDATE USING (
     )
 );
 
-CREATE POLICY "Admins have full access to teams" ON public.teams
-    FOR ALL
-    USING (public.is_admin())
-    WITH CHECK (public.is_admin());
+CREATE POLICY "Admins have full access to teams" ON public.teams FOR ALL USING (public.is_admin ())
+WITH
+    CHECK (public.is_admin ());
 
 -------------------------------
 -- Permissions
@@ -370,23 +394,45 @@ CREATE POLICY "Admins have full access to teams" ON public.teams
 -- Functions
 GRANT EXECUTE ON FUNCTION public.is_admin() TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.protect_role_on_update() TO authenticated;
+GRANT
+EXECUTE ON FUNCTION public.protect_role_on_update () TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.enforce_default_role_on_insert() TO authenticated;
+GRANT
+EXECUTE ON FUNCTION public.enforce_default_role_on_insert () TO authenticated;
 
 GRANT EXECUTE ON FUNCTION public.join_team (TEXT) TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.leave_team() TO authenticated;
+GRANT EXECUTE ON FUNCTION public.leave_team () TO authenticated;
 
-GRANT EXECUTE ON FUNCTION public.kick_member(UUID) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.kick_member (UUID) TO authenticated;
 
 -- Tables
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO authenticated;
+GRANT
+SELECT,
+INSERT
+,
+UPDATE,
+DELETE ON public.profiles TO authenticated;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.profiles TO service_role;
+GRANT
+SELECT,
+INSERT
+,
+UPDATE,
+DELETE ON public.profiles TO service_role;
 
 GRANT SELECT ON public.profiles TO anon;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.teams TO authenticated;
+GRANT
+SELECT,
+INSERT
+,
+UPDATE,
+DELETE ON public.teams TO authenticated;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.teams TO service_role;
+GRANT
+SELECT,
+INSERT
+,
+UPDATE,
+DELETE ON public.teams TO service_role;

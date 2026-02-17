@@ -92,7 +92,9 @@ def process_submission(self, job_id: str):
         requirements_txt = judge_service.run_extractor(job_id)
         logger.info(f"[{job_id}] Extractor passed. Requirements:\n{requirements_txt}")
 
-        _stream_update(stream_key, "processing", "Installing dependencies...", "30")
+        _stream_update(
+            stream_key, "processing", "Installing your dependencies...", "30"
+        )
 
         # ------------------------------------------------------------------
         # Phase B -- Builder (install deps with uv)
@@ -120,6 +122,31 @@ def process_submission(self, job_id: str):
                 "final_score": verdict.get("final_score"),
             }
         ).eq("id", job_id).execute()
+
+        # update the submission count for the team
+        logger.info(f"[{job_id}] Updating team submission count.")
+        
+        team_id = (
+            db.table("submissions")
+            .select("team_id")
+            .eq("id", job_id)
+            .single()
+            .execute()
+            .data.get("team_id")
+        )
+
+        if not team_id:
+            logger.error(
+                f"[{job_id}] No team_id found for submission when updating count."
+            )
+            return {
+                "job_id": job_id,
+                "status": "error",
+                "message": "Team ID not found for submission.",
+            }
+
+        db.rpc("increment_submission_count", {"team_id": team_id}).execute()
+        logger.info(f"[{job_id}] Team submission count updated.")
 
         _stream_update(
             stream_key,

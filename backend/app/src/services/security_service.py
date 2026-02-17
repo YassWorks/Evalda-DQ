@@ -105,9 +105,9 @@ class SecurityService:
             if exit_code != 0:
                 logs = container.logs(stdout=True, stderr=True).decode(errors="replace")
                 reason = self.docker.parse_logs_for_error(
-                    logs, 
+                    logs,
                     _SECURITY_CHECK_PREFIX,
-                    default="Validation failed (Unknown reason)"
+                    default="Validation failed. Please try again or contact us.",
                 )
                 raise SecurityCheckError(reason)
 
@@ -148,4 +148,3 @@ def get_security_service(
 ) -> SecurityService:
     """Dependency provider for SecurityService."""
     return SecurityService(builder_service, docker_service)
-

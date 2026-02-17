@@ -59,19 +59,39 @@ class SubmissionsService:
             f"[SUBMISSION] Starting handle_submission for user: {current_user.id}"
         )
 
-        extension = Path(file.filename).suffix
-        if extension != ".zip":
-            logger.warning(
-                f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}"
-            )
-            raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
-
+        # check if team has submissions left
         user_team_id = await self._get_team_id(current_user)
         if user_team_id is None:
             logger.warning(
                 f"[SUBMISSION] Rejected: User {current_user.id} is not part of any team."
             )
             raise HTTPException(status_code=400, detail="User must be part of a team.")
+
+        current_submission_count = (
+            await self.db.table("teams")
+            .select("submissions_count")
+            .eq("id", user_team_id)
+            .single()
+            .execute()
+        )
+
+        submissions_left = (
+            settings.MAX_SUBMISSIONS_PER_TEAM
+            - current_submission_count.data["submissions_count"]
+        )
+
+        if submissions_left <= 0:
+            logger.warning(
+                f"[SUBMISSION] Rejected: User {current_user.id} has no submissions left in team {user_team_id}."
+            )
+            raise HTTPException(status_code=400, detail="No submissions left.")
+
+        extension = Path(file.filename).suffix
+        if extension != ".zip":
+            logger.warning(
+                f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}"
+            )
+            raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
 
         try:
             sub_id = await self._create_starter_submission_record(current_user)
@@ -219,4 +239,3 @@ def get_submission_service(
 ) -> SubmissionsService:
     """Dependency provider for SubmissionsService."""
     return SubmissionsService(db, security_service)
-
