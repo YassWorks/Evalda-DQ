@@ -8,7 +8,7 @@ class Settings:
     SUPABASE_URL: str = os.getenv("SUPABASE_URL")
     SUPABASE_KEY: str = os.getenv("SUPABASE_KEY")
 
-    MAX_SUBMISSIONS_PER_TEAM: int = 20
+    MAX_SUBMISSIONS_PER_TEAM: int = 3
     PREFIX: str = "~/app/.cache/dqjudge"
 
     DEFAULT_PATHS: dict = {"logs": str(Path(f"{PREFIX}/logs").expanduser())}
@@ -46,7 +46,9 @@ class Settings:
     JUDGE_MEM_LIMIT: str = os.getenv("JUDGE_MEM_LIMIT", "1g")
     JUDGE_CPU_QUOTA: int = int(os.getenv("JUDGE_CPU_QUOTA", "100000"))  # --> 1 core
 
-    EXTRACTOR_IMAGE_NAME: str = os.getenv("EXTRACTOR_IMAGE_NAME", "python:3.10-slim-bookworm")
+    EXTRACTOR_IMAGE_NAME: str = os.getenv(
+        "EXTRACTOR_IMAGE_NAME", "python:3.10-slim-bookworm"
+    )
 
     JUDGING_PATH: str = os.getenv("JUDGING_PATH", "/mnt/judging")
     JUDGING_VOLUME_NAME: str = os.getenv("JUDGING_VOLUME_NAME", "judging_vol")
@@ -54,8 +56,12 @@ class Settings:
     JUDGING_TMPFS_SIZE: str = os.getenv("JUDGING_TMPFS_SIZE", "4G")
 
     # ------
-    
+
     JUDGING_BASE_DIR_CONTAINER = "/judging"
+
+    # --- validation data settings ---
+    VALID_DATA_HOST_DIR: str = os.getenv("VALID_DATA_HOST_DIR")  # <-- value fed at runtime via compose.yml
+    VALID_DATA_RUNNER_DIR: str = "/data"
 
     # ---------------------------------------------------
     # ---------------------------------------------------

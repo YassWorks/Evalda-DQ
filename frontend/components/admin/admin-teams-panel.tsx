@@ -107,7 +107,6 @@ export function AdminTeamsPanel() {
       setTeams(teamsWithCounts);
       setTotalCount(count || 0);
     } catch (error) {
-      console.error("Error fetching teams:", error);
     } finally {
       setLoading(false);
     }
@@ -135,7 +134,6 @@ export function AdminTeamsPanel() {
         )
       );
     } catch (error) {
-      console.error("Error fetching team members:", error);
     }
   };
 

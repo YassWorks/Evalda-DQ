@@ -48,7 +48,6 @@ export function TeamMembersTable({
       toast.success("Member kicked successfully");
       window.location.reload();
     } catch (error) {
-      console.error("Error kicking member:", error);
       toast.error("Failed to kick member");
     } finally {
       setIsKicking(null);

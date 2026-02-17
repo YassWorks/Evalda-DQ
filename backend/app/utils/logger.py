@@ -4,6 +4,25 @@ from pathlib import Path
 from datetime import datetime
 from app.src.settings.settings import settings
 import os
+import re
+
+
+class RedactingFilter(logging.Filter):
+    """Filter to redact sensitive tokens from log messages/args."""
+
+    def filter(self, record):
+        if isinstance(record.msg, str):
+            record.msg = self._redact(record.msg)
+        if record.args:
+            new_args = list(record.args)
+            for i, arg in enumerate(new_args):
+                if isinstance(arg, str):
+                    new_args[i] = self._redact(arg)
+            record.args = tuple(new_args)
+        return True
+
+    def _redact(self, text: str) -> str:
+        return re.sub(r"token=[^&\s]+", "token=********", text)
 
 
 class Logger:
@@ -44,23 +63,21 @@ class Logger:
 
         logger = logging.getLogger(name)
         logger.setLevel(logging.DEBUG)
-
-        # Remove existing handlers to avoid duplicates
         logger.handlers.clear()
 
-        # Custom formatter: timestamp - [LEVEL] => message
+        logger.addFilter(RedactingFilter())
+
         formatter = logging.Formatter(
             fmt="%(asctime)s - [%(levelname)s] => %(message)s",
             datefmt="%Y-%m-%d %H:%M:%S",
         )
 
-        # Console handler (stdout)
         console_handler = logging.StreamHandler(sys.stdout)
         console_handler.setLevel(logging.INFO)
         console_handler.setFormatter(formatter)
         logger.addHandler(console_handler)
 
-        # File handler (daily log file)
+        # file handler (daily log file)
         if settings.ENV not in ("production", "prod"):
             try:
                 log_file = cls._get_log_file()
@@ -92,3 +109,15 @@ def get_logger(name: str) -> logging.Logger:
         Configured logger instance
     """
     return Logger.get_logger(name)
+
+
+def configure_uvicorn_logging():
+    """Configure Uvicorn loggers to use our RedactingFilter to mask tokens in logs."""
+    redacting_filter = RedactingFilter()
+
+    for logger_name in ("uvicorn", "uvicorn.error", "uvicorn.access"):
+        uvicorn_logger = logging.getLogger(logger_name)
+        uvicorn_logger.addFilter(redacting_filter)
+
+
+configure_uvicorn_logging()

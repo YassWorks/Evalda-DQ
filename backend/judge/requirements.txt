@@ -7,7 +7,7 @@ xgboost==2.0.3
 lightgbm==4.1.0
 catboost==1.2.3
 
-torch==2.1.2
+torch==2.6.0
 torchvision==0.16.2
 torchaudio==2.1.2
 

@@ -3,14 +3,14 @@ import errno
 import shutil
 from pathlib import Path
 
-from fastapi import HTTPException, UploadFile
+from fastapi import Depends, HTTPException, UploadFile
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
-from app.src.services.builder_service import BuilderService
+from app.src.services.builder_service import BuilderService, get_builder_service
+from app.src.services.docker_service import DockerService, get_docker_service
 
 logger = get_logger(__name__)
-
 
 _SECURITY_CHECK_PREFIX = "[SECURITY FAIL]"
 
@@ -21,12 +21,17 @@ class SecurityCheckError(HTTPException):
 
 
 class SecurityService:
+    """
+    Orchestrates security validation workflow for uploaded submissions.
+    Handles file streaming, sandbox execution, and cleanup.
+    """
 
-    def __init__(self):
-        self.builder_service = BuilderService()
+    def __init__(self, builder_service: BuilderService, docker_service: DockerService):
+        self.builder_service = builder_service
+        self.docker = docker_service
 
     async def handle_upload_stream(self, file: UploadFile, sub_id: str) -> Path:
-        """Streams upload to disk. Returns path to the FILE."""
+        """Stream upload to disk. Returns path to the FILE."""
         shared_root = Path(settings.SUBMISSIONS_PATH)
         submission_dir = shared_root / sub_id
         tmp_path = submission_dir / "submission.zip"
@@ -72,7 +77,7 @@ class SecurityService:
 
     async def run_security_checks(self, file: UploadFile, sub_id: str):
         """Main entry point for handling a submission's security checks."""
-        self.builder_service.ensure_image()
+        self.builder_service.ensure_sandbox_image()
 
         tmp_path = None
         submission_dir = None
@@ -80,18 +85,12 @@ class SecurityService:
 
         try:
             tmp_path = await self.handle_upload_stream(file, sub_id)
-
             submission_dir = tmp_path.parent
 
-            # map the submission zip into the container via a volume (see builder_service.run_container)
-            container_input_path = f"/sandbox_input/{sub_id}/submission.zip"
-
-            # wrap the blocking Docker call in a thread with a timeout
             try:
                 container = await asyncio.wait_for(
                     asyncio.to_thread(
-                        self.builder_service.run_container,
-                        container_path=container_input_path,
+                        self.builder_service.run_security_container,
                         sub_id=sub_id,
                     ),
                     timeout=settings.SANDBOX_TIMEOUT_SECONDS,
@@ -105,7 +104,11 @@ class SecurityService:
 
             if exit_code != 0:
                 logs = container.logs(stdout=True, stderr=True).decode(errors="replace")
-                reason = self._parse_failure_reason(logs)
+                reason = self.docker.parse_logs_for_error(
+                    logs,
+                    _SECURITY_CHECK_PREFIX,
+                    default="Validation failed. Please try again or contact us.",
+                )
                 raise SecurityCheckError(reason)
 
             logger.info(f"[{sub_id}] Security check PASSED.")
@@ -120,25 +123,15 @@ class SecurityService:
         finally:
             self._cleanup(container, submission_dir, sub_id)
 
-    @staticmethod
-    def _parse_failure_reason(logs: str) -> str:
-        """Parses container logs to extract a user-friendly failure reason."""
-        for line in logs.strip().splitlines():
-            if _SECURITY_CHECK_PREFIX in line:
-                return line.split(_SECURITY_CHECK_PREFIX)[-1].strip()
-        return "Validation failed (Unknown reason)"
-
     def _cleanup(self, container, submission_dir: Path | None, sub_id: str):
-        """Cleans up Docker container and temporary files."""
-        # attempt container cleanup first
+        """Clean up Docker container and temporary files."""
         if container:
             try:
-                self.builder_service.remove_container(container)
+                self.docker.remove_container(container)
                 logger.debug(f"[{sub_id}] Removed container")
             except Exception as e:
                 logger.error(f"[{sub_id}] Failed to remove container: {e}")
 
-        # attempt directory cleanup
         if submission_dir and submission_dir.exists():
             try:
                 shutil.rmtree(submission_dir, ignore_errors=False)
@@ -147,3 +140,11 @@ class SecurityService:
                 logger.error(
                     f"[{sub_id}] Failed to cleanup temp dir: {e}", exc_info=True
                 )
+
+
+def get_security_service(
+    builder_service: BuilderService = Depends(get_builder_service),
+    docker_service: DockerService = Depends(get_docker_service),
+) -> SecurityService:
+    """Dependency provider for SecurityService."""
+    return SecurityService(builder_service, docker_service)

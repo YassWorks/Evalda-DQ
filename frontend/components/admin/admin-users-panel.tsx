@@ -93,7 +93,6 @@ export function AdminUsersPanel() {
       setUsers(usersWithTeamNames);
       setTotalCount(count || 0);
     } catch (error) {
-      console.error("Error fetching users:", error);
     } finally {
       setLoading(false);
     }

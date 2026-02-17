@@ -16,7 +16,7 @@ def main():
         zf.extractall(CODE_DIR)
         zf.close()
     except Exception as e:
-        print(f"[JUDGE FAIL] Failed to extract ZIP: {{e}}", file=sys.stderr)
+        print(f"[JUDGE FAIL] Failed to extract ZIP: {e}", file=sys.stderr)
         sys.exit(1)
 
     if not os.path.exists(REQ_FILE):

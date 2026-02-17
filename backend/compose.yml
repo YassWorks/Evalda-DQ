@@ -37,6 +37,7 @@ services:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
       - submissions_vol:/mnt/submissions
+      - ./data:/mnt/valid_data
     networks:
       - app_network
 
@@ -51,10 +52,13 @@ services:
       - "${DOCKER_GID:-0}"
     env_file:
       - .env
+    environment:
+      - VALID_DATA_HOST_DIR=${PWD}/data
     volumes:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
       - judging_vol:/mnt/judging
+      - ./data:/mnt/valid_data:ro
     networks:
       - app_network
     depends_on:
