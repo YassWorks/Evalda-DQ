@@ -6,6 +6,7 @@ from docker.errors import DockerException, ImageNotFound
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
+from app.src.services.scripts import load_script, fill_template
 
 logger = get_logger(__name__)
 
@@ -106,16 +107,14 @@ class JudgeService:
         code_dir = f"{job_dir}/code"
         req_file = f"{code_dir}/requirements.txt"
 
-        command = (
-            f"sh -c '"
-            f"mkdir -p {code_dir} && "
-            f"unzip -o {submission_zip} -d {code_dir} > /dev/null 2>&1 && "
-            f"if [ ! -f {req_file} ]; then "
-            f'  echo "[JUDGE FAIL] requirements.txt not found in submission" >&2; exit 1; '
-            f"fi && "
-            f"cat {req_file}"
-            f"'"
+        script_template = load_script("extractor.py")
+        python_script = fill_template(
+            script_template,
+            submission_zip=submission_zip,
+            code_dir=code_dir,
+            req_file=req_file,
         )
+        command = ["python", "-c", python_script]
 
         self._ensure_extractor_image()
 
@@ -180,13 +179,8 @@ class JudgeService:
         libs_dir = f"{job_dir}/libs"
         req_file = f"{job_dir}/code/requirements.txt"
 
-        command = (
-            f"sh -c '"
-            f"mkdir -p {libs_dir} && "
-            f"uv pip install -r {req_file} "
-            f"--target {libs_dir} --system"
-            f"'"
-        )
+        script_template = load_script("builder.sh")
+        bash_script = fill_template(script_template, libs_dir=libs_dir, req_file=req_file)
 
         container = None
         try:
@@ -194,7 +188,7 @@ class JudgeService:
 
             container = self.client.containers.run(
                 image=settings.JUDGE_IMAGE_NAME,
-                command=command,
+                command=["bash", "-c", bash_script],
                 name=f"dqjudge-build-{job_id}",
                 detach=True,
                 network_mode="bridge",

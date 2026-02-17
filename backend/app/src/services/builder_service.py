@@ -66,6 +66,9 @@ class BuilderService:
                         "mode": "ro",
                     },
                 },
+                tmpfs={
+                    "/tmp": "rw,noexec,nosuid,size=10m",
+                },
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
             )

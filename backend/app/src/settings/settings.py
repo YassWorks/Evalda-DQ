@@ -46,7 +46,7 @@ class Settings:
     JUDGE_MEM_LIMIT: str = os.getenv("JUDGE_MEM_LIMIT", "1g")
     JUDGE_CPU_QUOTA: int = int(os.getenv("JUDGE_CPU_QUOTA", "100000"))  # --> 1 core
 
-    EXTRACTOR_IMAGE_NAME: str = os.getenv("EXTRACTOR_IMAGE_NAME", "python:3.10-slim")
+    EXTRACTOR_IMAGE_NAME: str = os.getenv("EXTRACTOR_IMAGE_NAME", "python:3.10-slim-bookworm")
 
     JUDGING_PATH: str = os.getenv("JUDGING_PATH", "/mnt/judging")
     JUDGING_VOLUME_NAME: str = os.getenv("JUDGING_VOLUME_NAME", "judging_vol")

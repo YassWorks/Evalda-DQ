@@ -60,7 +60,7 @@ def _download_submission(db, s3_key: str, dest: Path):
 def process_submission(self, job_id: str):
     """Celery task: download, extract, build, and run a submission."""
     stream_key = f"verdict_stream:{job_id}"
-    job_dir = Path(settings.JUDGING_BASE_DIR_WORKER) / job_id
+    job_dir = Path(settings.JUDGING_PATH) / job_id
 
     try:
         # ------------------------------------------------------------------
@@ -72,6 +72,8 @@ def process_submission(self, job_id: str):
         logger.info(f"[{job_id}] Creating job directory at {job_dir}")
         try:
             job_dir.mkdir(parents=True, exist_ok=True)
+            job_dir.chmod(0o777)
+
         except OSError as e:
             if e.errno == errno.ENOSPC:
                 logger.error(f"[{job_id}] tmpfs full, cannot create job directory")

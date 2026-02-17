@@ -31,20 +31,13 @@ ZIP_HEADER = b"PK\x03\x04"
 
 
 def fail(reason: str):
-    """Write failure report and exit with code 1."""
-    report = {"passed": False, "reason": reason}
-    with open("/tmp/result.json", "w") as f:
-        json.dump(report, f)
-    # use stderr so failure reason appears in container logs.
+    """Writes failure reason to stderr and exits with code 1."""
     print(f"[SECURITY FAIL] {reason}", file=sys.stderr)
     sys.exit(1)
 
 
 def succeed():
-    """Write success report and exit with code 0."""
-    report = {"passed": True, "reason": "Verification successful"}
-    with open("/tmp/result.json", "w") as f:
-        json.dump(report, f)
+    """Writes success message to stdout and exits with code 0."""
     print("[SECURITY PASS] Verification successful", file=sys.stdout)
     sys.exit(0)
 
@@ -95,7 +88,7 @@ def validate_submission(file_path: str):
             for info in zf.infolist():
                 filename = info.filename
 
-                # 1) Directory and path traversal checks
+                # --1. Directory and path traversal checks --
                 if info.is_dir():
                     continue
 
@@ -107,7 +100,9 @@ def validate_submission(file_path: str):
                     if part.startswith(".") and part not in [".", ".."]:
                         fail(f"Hidden file/directory detected: '{filename}'")
 
-                # 2) Zip bomb checks
+                # -------------------------------------------
+
+                # --2. Zip bomb checks --
                 total_uncompressed += info.file_size
                 if total_uncompressed > MAX_UNCOMPRESSED_SIZE:
                     fail(
@@ -122,14 +117,18 @@ def validate_submission(file_path: str):
                             f"High compression ratio ({int(ratio)}x) detected in '{filename}'. Possible Zip Bomb."
                         )
 
-                # 3) Symlink check
+                # -------------------------------------------
+
+                # --3. Symlink check (Unix-specific) --
                 # In Unix mode bits, 0xA000 marks a symlink.
                 if (info.external_attr >> 16) & 0xA000 == 0xA000:
                     fail(
                         f"Symbolic link detected: '{filename}'. Symlinks are forbidden."
                     )
 
-                # 4) Allowed structure and extensions
+                # -------------------------------------------
+
+                # --4. Allowed structure and extensions --
                 if "/" in filename:
                     fail(
                         f"Nested directory structures are not allowed. File '{filename}' must be at root."
@@ -141,7 +140,9 @@ def validate_submission(file_path: str):
                 if ext not in ALLOWED_EXTENSIONS:
                     fail(f"File extension '{ext}' is not allowed in '{filename}'.")
 
-                # 5) Text content validation
+                # -------------------------------------------
+
+                # --5. Text content validation for text files --
                 if ext in TEXT_EXTENSIONS:
                     check_inner_file_is_text(zf, info)
 
@@ -153,7 +154,9 @@ def validate_submission(file_path: str):
                         fail("Multiple model files found. Only one model is allowed.")
                     found_model = True
 
-            # 6) Final validation
+                # -------------------------------------------
+
+            # --6. Final validation checks --
             missing = REQUIRED_FILES - found_files
             if missing:
                 fail(f"Missing required files: {', '.join(missing)}")
