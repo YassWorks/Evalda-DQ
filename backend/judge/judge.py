@@ -14,6 +14,7 @@ import json
 import sys
 import time
 import traceback
+from pathlib import Path
 
 
 def _fail(reason: str):
@@ -22,14 +23,34 @@ def _fail(reason: str):
     sys.exit(1)
 
 
-def get_model_size(model) -> float:
-    """Estimate model size in MB. Supports common ML frameworks."""
-    import pickle
-
+def get_model_size() -> float:
+    """Get model size in MB."""
     try:
-        return len(pickle.dumps(model)) / (1024 * 1024)
+        root = Path.cwd()
+        model_files = list(root.glob("model.*"))
+
+        if not model_files:
+            raise FileNotFoundError(
+                "No file matching 'model.*' found in root directory."
+            )
+
+        if len(model_files) > 1:
+            raise RuntimeError(
+                f"Multiple files matching 'model.*'"
+            )
+
+        size_bytes = model_files[0].stat().st_size
+        return size_bytes / (1024 * 1024)
+
     except Exception:
-        return 0.0
+        _fail("Failed to get model size.")
+
+
+def calculate_score(accuracy: float, size: float, duration: float) -> float:
+    """Calculate a score based on accuracy, model size, and prediction duration."""
+    size_penalty = max(0.5, 1 - size / 100)
+    duration_penalty = max(0.5, 1 - duration / 10)
+    return round(accuracy * size_penalty * duration_penalty, 6)
 
 
 def get_model_accuracy(predictions, labels) -> float:
@@ -40,7 +61,7 @@ def get_model_accuracy(predictions, labels) -> float:
         correct = sum(p == l for p, l in zip(predictions, labels))
         return correct / len(labels) if len(labels) > 0 else 0.0
     except Exception:
-        return 0.0
+        _fail("Failed to compute model accuracy.")
 
 
 def run():
@@ -48,50 +69,63 @@ def run():
 
     try:
         from solution import preprocess, load_model, predict
+
     except ImportError as exc:
         _fail(f"Cannot import solution module: {exc}")
+
+    # ------------ loading test data ------------
 
     try:
         import pandas as pd
 
         df = pd.read_csv(test_data_path)
+        X = df.drop(columns=["label"])
+        y = df["label"]
+
     except FileNotFoundError:
         _fail(f"Test data not found at {test_data_path}")
     except Exception as exc:
         _fail(f"Failed to load test data: {exc}")
 
+    # ------------ preprocessing the data ------------
+
     try:
-        df_processed = preprocess(df)
+        df_processed = preprocess(X)
+
     except Exception as exc:
         _fail(f"preprocess() raised an error: {exc}")
 
+    # ------------ judging the solution ------------
+
     try:
         model = load_model()
+
     except Exception as exc:
         _fail(f"load_model() raised an error: {exc}")
 
-    size = get_model_size(model)
+    size = get_model_size()
 
     try:
         start = time.perf_counter()
         predictions = predict(df_processed, model)
         duration = time.perf_counter() - start
+
     except Exception as exc:
         _fail(f"predict() raised an error: {exc}")
 
-    # If a labels column exists, compute accuracy.
-    labels = df.get("label", df.get("target", None))
-    accuracy = get_model_accuracy(predictions, labels)
+    accuracy = get_model_accuracy(predictions, y)
 
     verdict = {
         "size": round(size, 4),
         "accuracy": round(accuracy, 6),
-        "duration": round(duration, 6),
+        "latency": round(duration, 6),
+        "final_score": calculate_score(accuracy, size, duration),
     }
 
-    # The worker captures STDOUT to parse this JSON.
+    # ------------ submission accepted ------------
     print(json.dumps(verdict))
     sys.exit(0)
+    # ---------------------------------------------
 
 
 if __name__ == "__main__":

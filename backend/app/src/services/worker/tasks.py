@@ -126,7 +126,8 @@ def process_submission(self, job_id: str):
                 "status": "accepted",
                 "size": verdict.get("size"),
                 "accuracy": verdict.get("accuracy"),
-                "duration": verdict.get("duration"),
+                "latency": verdict.get("latency"),
+                "final_score": verdict.get("final_score"),
             }
         ).eq("id", job_id).execute()
 
@@ -138,7 +139,8 @@ def process_submission(self, job_id: str):
             verdict="ACCEPTED",
             size=str(verdict.get("size", "")),
             accuracy=str(verdict.get("accuracy", "")),
-            duration=str(verdict.get("duration", "")),
+            latency=str(verdict.get("latency", "")),
+            final_score=str(verdict.get("final_score", "")),
         )
 
         logger.info(f"[{job_id}] Submission processed successfully.")
@@ -189,7 +191,18 @@ def process_submission(self, job_id: str):
                 shutil.rmtree(job_dir)
                 logger.info(f"[{job_id}] Cleaned up job directory {job_dir}")
             except Exception as cleanup_exc:
-                logger.error(
-                    f"[{job_id}] Failed to clean up job directory: {cleanup_exc}"
-                )
+                try:
+                    if job_dir.exists():
+                        logger.error(
+                            f"[{job_id}] Failed to clean up job directory due to: {cleanup_exc}",
+                            exc_info=True,
+                        )
+                    else:
+                        logger.info(f"[{job_id}] Job directory already cleaned up.")
+                except Exception as check_exc:
+                    logger.error(
+                        f"[{job_id}] Failed to check job directory existence after cleanup failure: {check_exc}",
+                        exc_info=True,
+                    )
+
         redis_client.expire(stream_key, 3600)

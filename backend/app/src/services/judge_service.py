@@ -1,8 +1,9 @@
+import os
 import json
 from pathlib import Path
 
 import docker
-from docker.errors import DockerException, ImageNotFound
+from docker.errors import DockerException
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
@@ -35,12 +36,22 @@ class JudgeService:
 
     def __init__(self):
         self._client: docker.DockerClient | None = None
+        self._volume_mountpoint: str | None = None
+        self._container_user = f"{os.getuid()}:{os.getgid()}"
 
     @property
     def client(self) -> docker.DockerClient:
         if self._client is None:
             self._client = docker.from_env()
         return self._client
+
+    def _get_volume_mountpoint(self) -> str:
+        """Get the host filesystem path where the judging volume is mounted."""
+        if self._volume_mountpoint is None:
+            volume = self.client.volumes.get(settings.JUDGING_VOLUME_NAME)
+            self._volume_mountpoint = volume.attrs["Mountpoint"]
+            logger.info(f"Judging volume mountpoint: {self._volume_mountpoint}")
+        return self._volume_mountpoint
 
     # ------------------------------------------------------------------
     # Phase A -- Extractor
@@ -52,10 +63,8 @@ class JudgeService:
         Returns the contents of requirements.txt on success.
         Raises JudgeContainerError on failure.
         """
-        container_base = settings.JUDGING_BASE_DIR_CONTAINER
-        job_dir = f"{container_base}/{job_id}"
-        submission_zip = f"{job_dir}/submission.zip"
-        code_dir = f"{job_dir}/code"
+        submission_zip = "/sandbox/submission.zip"
+        code_dir = "/sandbox/code"
         req_file = f"{code_dir}/requirements.txt"
 
         script_template = load_script("extractor.py")
@@ -80,10 +89,11 @@ class JudgeService:
                 mem_limit=settings.SANDBOX_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.SANDBOX_CPU_QUOTA,
-                volumes=self._get_volume_mount(),
+                volumes=self._get_volume_mount(job_id),
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
+                user=self._container_user,
             )
             result = container.wait(timeout=settings.SANDBOX_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
@@ -125,10 +135,8 @@ class JudgeService:
         Install user dependencies from requirements.txt into a libs folder
         using uv inside the judge image (network=bridge, online).
         """
-        container_base = settings.JUDGING_BASE_DIR_CONTAINER
-        job_dir = f"{container_base}/{job_id}"
-        libs_dir = f"{job_dir}/libs"
-        req_file = f"{job_dir}/code/requirements.txt"
+        libs_dir = "/sandbox/libs"
+        req_file = "/sandbox/code/requirements.txt"
 
         script_template = load_script("builder.sh")
         bash_script = fill_template(
@@ -148,8 +156,9 @@ class JudgeService:
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
-                volumes=self._get_volume_mount(),
+                volumes=self._get_volume_mount(job_id),
                 tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
+                user=self._container_user,
             )
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
@@ -184,16 +193,14 @@ class JudgeService:
         Execute the baked-in judge.py inside a locked-down container.
         Returns the parsed JSON verdict dict: {size, accuracy, duration}.
         """
-        container_base = settings.JUDGING_BASE_DIR_CONTAINER
-        job_dir = f"{container_base}/{job_id}"
-        libs_dir = f"{job_dir}/libs"
-        code_dir = f"{job_dir}/code"
+        libs_dir = "/sandbox/libs"
+        code_dir = "/sandbox/code"
 
         container = None
         try:
             self._ensure_judge_image()
 
-            volumes = self._get_volume_mount(read_only=True)
+            volumes = self._get_volume_mount(job_id, read_only=True)
             volumes[settings.VALID_DATA_HOST_DIR] = {
                 "bind": settings.VALID_DATA_RUNNER_DIR,
                 "mode": "ro",
@@ -216,6 +223,7 @@ class JudgeService:
                 },
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
+                user=self._container_user,
             )
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
@@ -310,16 +318,18 @@ class JudgeService:
     #         logger.error(f"Docker daemon unavailable: {exc}")
     #         raise
 
-    @staticmethod
-    def _get_volume_mount(read_only: bool = False) -> dict:
+    def _get_volume_mount(self, job_id: str, read_only: bool = False) -> dict:
         """
-        Returns the volume spec for mounting the shared tmpfs volume.
-        The container commands must be aware of the job_id subdirectory structure.
+        Returns the volume spec for mounting ONLY this job's directory.
+        Uses the actual host volume path to ensure proper bind mounting.
+        Provides filesystem isolation between concurrent jobs.
         """
         mode = "ro" if read_only else "rw"
+        volume_root = self._get_volume_mountpoint()
+        host_job_dir = f"{volume_root}/{job_id}"
         return {
-            settings.JUDGING_VOLUME_NAME: {
-                "bind": settings.JUDGING_BASE_DIR_CONTAINER,
+            host_job_dir: {
+                "bind": "/sandbox",
                 "mode": mode,
             }
         }

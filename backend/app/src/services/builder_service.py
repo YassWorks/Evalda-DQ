@@ -1,7 +1,7 @@
 from pathlib import Path
 
 import docker
-from docker.errors import DockerException, ImageNotFound
+from docker.errors import DockerException
 from fastapi import HTTPException
 
 from app.utils.logger import get_logger
@@ -92,6 +92,7 @@ class BuilderService:
             )
             container.wait()
             return container
+        
         except DockerException as exc:
             logger.error(
                 f"[{sub_id}] Docker daemon unavailable during sandbox run: {exc}"
