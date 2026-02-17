@@ -18,6 +18,7 @@ class BuilderService:
 
     def __init__(self):
         self._client: docker.DockerClient | None = None
+        self._volume_mountpoint: str | None = None
 
     @property
     def client(self) -> docker.DockerClient:
@@ -25,7 +26,15 @@ class BuilderService:
             self._client = docker.from_env()
         return self._client
 
-    def _ensure_image(self):
+    def _get_volume_mountpoint(self) -> str:
+        """Get the host filesystem path where the submissions volume is mounted."""
+        if self._volume_mountpoint is None:
+            volume = self.client.volumes.get(settings.SUBMISSIONS_VOLUME_NAME)
+            self._volume_mountpoint = volume.attrs["Mountpoint"]
+            logger.info(f"Submissions volume mountpoint: {self._volume_mountpoint}")
+        return self._volume_mountpoint
+
+    def ensure_image(self):
         """Checks if the sandbox image is available, and builds it if not. Raises 503 if Docker is unavailable."""
         try:
             logger.info(f"Building sandbox image '{settings.SANDBOX_IMAGE_NAME}'...")
@@ -62,14 +71,22 @@ class BuilderService:
     #             detail="Sandbox service is unavailable. Backend cannot access Docker daemon.",
     #         )
 
-    def run_container(self, container_path: str, sub_id: str):
+    def run_container(self, sub_id: str):
         """
-        Runs Docker container and blocks until it finishes.
+        Runs Docker container for security checks and blocks until it finishes.
+        Mounts ONLY this submission's directory for filesystem isolation.
         """
         try:
+            # Get the actual host volume path
+            volume_root = self._get_volume_mountpoint()
+            host_submission_dir = f"{volume_root}/{sub_id}"
+            
+            # Container sees submission at /input (not /sandbox to avoid shadowing verify.py)
+            container_file_path = "/input/submission.zip"
+            
             container = self.client.containers.run(
                 image=settings.SANDBOX_IMAGE_NAME,
-                command=[container_path],
+                command=[container_file_path],
                 name=f"dqjudge-{sub_id}",
                 detach=True,
                 network_mode="none",
@@ -79,8 +96,8 @@ class BuilderService:
                 cpu_quota=settings.SANDBOX_CPU_QUOTA,
                 pids_limit=64,
                 volumes={
-                    settings.SUBMISSIONS_VOLUME_NAME: {
-                        "bind": "/sandbox_input",
+                    host_submission_dir: {
+                        "bind": "/input",
                         "mode": "ro",
                     },
                 },

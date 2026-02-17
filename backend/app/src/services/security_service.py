@@ -72,7 +72,7 @@ class SecurityService:
 
     async def run_security_checks(self, file: UploadFile, sub_id: str):
         """Main entry point for handling a submission's security checks."""
-        self.builder_service._ensure_image()
+        self.builder_service.ensure_image()
 
         tmp_path = None
         submission_dir = None
@@ -83,15 +83,11 @@ class SecurityService:
 
             submission_dir = tmp_path.parent
 
-            # map the submission zip into the container via a volume (see builder_service.run_container)
-            container_input_path = f"/sandbox_input/{sub_id}/submission.zip"
-
             # wrap the blocking Docker call in a thread with a timeout
             try:
                 container = await asyncio.wait_for(
                     asyncio.to_thread(
                         self.builder_service.run_container,
-                        container_path=container_input_path,
                         sub_id=sub_id,
                     ),
                     timeout=settings.SANDBOX_TIMEOUT_SECONDS,
