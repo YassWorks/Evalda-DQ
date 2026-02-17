@@ -52,10 +52,21 @@ export function LeaveTeamDialog({ teamName }: LeaveTeamDialogProps) {
         <DialogHeader>
           <DialogTitle>Leave Team</DialogTitle>
           <DialogDescription>
-            Are you sure you want to leave {teamName}? You&apos;ll need a join code
-            to rejoin.
+            Are you sure you want to leave {teamName}?
           </DialogDescription>
         </DialogHeader>
+        <div className="space-y-4 py-4">
+          <div className="rounded-md bg-destructive/10 border border-destructive/30 p-4">
+            <p className="text-sm font-semibold text-destructive mb-2">
+              🚨 Critical Warning
+            </p>
+            <ul className="text-xs space-y-1 text-destructive/90">
+              <li>• You CANNOT join another team after leaving</li>
+              <li>• This is a permanent decision for this competition</li>
+              <li>• You can only work solo or create a new team</li>
+            </ul>
+          </div>
+        </div>
         {error && <p className="text-sm font-medium text-destructive">{error}</p>}
         <DialogFooter>
           <Button
@@ -70,7 +81,7 @@ export function LeaveTeamDialog({ teamName }: LeaveTeamDialogProps) {
             onClick={handleLeaveTeam}
             disabled={loading}
           >
-            {loading ? "Leaving..." : "Leave Team"}
+            {loading ? "Leaving..." : "I Understand, Leave Team"}
           </Button>
         </DialogFooter>
       </DialogContent>
