@@ -51,5 +51,5 @@ Checks:
 
 Output contract:
 
-- Success writes `/tmp/result.json` and exits with code `0`.
-- Failure writes `/tmp/result.json`, logs `[SECURITY FAIL] <reason>`, and exits with code `1`.
+- Success writes to stdout and exits with code `0`.
+- Failure writes to stderr and exits with code `1`.
