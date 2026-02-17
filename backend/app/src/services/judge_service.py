@@ -2,7 +2,7 @@ import json
 from pathlib import Path
 
 import docker
-from docker.errors import DockerException, ImageNotFound
+from docker.errors import DockerException, ImageNotFound, NotFound
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
@@ -35,12 +35,48 @@ class JudgeService:
 
     def __init__(self):
         self._client: docker.DockerClient | None = None
+        self._job_networks: dict[str, str] = {}  # job_id -> network_name
 
     @property
     def client(self) -> docker.DockerClient:
         if self._client is None:
             self._client = docker.from_env()
         return self._client
+
+    # ------------------------------------------------------------------
+    # Per-job network isolation
+    # ------------------------------------------------------------------
+
+    def _create_job_network(self, job_id: str) -> str:
+        """Create an isolated network for the Builder phase of this job."""
+        network_name = f"dqjudge-net-{job_id}"
+        try:
+            self.client.networks.create(
+                network_name,
+                driver="bridge",
+                internal=False,  # needs outbound for pip
+                labels={"dqjudge": "ephemeral", "job_id": job_id},
+            )
+            self._job_networks[job_id] = network_name
+            logger.debug(f"[{job_id}] Created isolated network '{network_name}'")
+            return network_name
+        except DockerException as exc:
+            logger.error(f"[{job_id}] Failed to create network: {exc}")
+            raise
+
+    def _remove_job_network(self, job_id: str):
+        """Remove the ephemeral network for this job."""
+        network_name = self._job_networks.pop(job_id, None)
+        if not network_name:
+            return
+        try:
+            net = self.client.networks.get(network_name)
+            net.remove()
+            logger.debug(f"[{job_id}] Removed network '{network_name}'")
+        except NotFound:
+            pass
+        except Exception as exc:
+            logger.warning(f"[{job_id}] Failed to remove network: {exc}")
 
     # ------------------------------------------------------------------
     # Image helpers
@@ -183,20 +219,28 @@ class JudgeService:
         bash_script = fill_template(script_template, libs_dir=libs_dir, req_file=req_file)
 
         container = None
+        network_name = None
         try:
             self._ensure_judge_image()
+
+            # Create an isolated ephemeral network for this build
+            network_name = self._create_job_network(job_id)
 
             container = self.client.containers.run(
                 image=settings.JUDGE_IMAGE_NAME,
                 command=["bash", "-c", bash_script],
                 name=f"dqjudge-build-{job_id}",
                 detach=True,
-                network_mode="bridge",
+                network=network_name,
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
                 volumes=self._get_volume_mount(),
                 tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
+                cap_drop=["ALL"],
+                cap_add=["NET_RAW"],  # minimal cap needed for pip network access
+                security_opt=["no-new-privileges"],
+                user="65534:65534",  # nobody:nogroup -- no root in builder
             )
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
@@ -221,6 +265,7 @@ class JudgeService:
             raise JudgeContainerError("Builder", f"Internal error: {exc}")
         finally:
             self._remove_container(container, job_id, "Builder")
+            self._remove_job_network(job_id)
 
     # ------------------------------------------------------------------
     # Phase C -- Runner
@@ -247,9 +292,11 @@ class JudgeService:
                 working_dir=code_dir,
                 detach=True,
                 network_mode="none",
+                read_only=True,
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
+                pids_limit=128,
                 volumes=self._get_volume_mount(read_only=True),
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 environment={
@@ -257,6 +304,7 @@ class JudgeService:
                 },
                 cap_drop=["ALL"],
                 security_opt=["no-new-privileges"],
+                user="65534:65534",  # nobody:nogroup -- no root for user code execution
             )
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)

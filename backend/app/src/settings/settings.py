@@ -75,6 +75,9 @@ class Settings:
         os.getenv("JOB_CONCURRENCY", 5)
     )  # --> # jobs to run in parallel using celery
 
+    # --- rate limiting ---
+    RATE_LIMIT_SECONDS: int = int(os.getenv("RATE_LIMIT_SECONDS", "60"))
+
     # --- frontend/cors settings ---
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "*")
 
