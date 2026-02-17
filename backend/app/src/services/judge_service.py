@@ -43,55 +43,6 @@ class JudgeService:
         return self._client
 
     # ------------------------------------------------------------------
-    # Image helpers
-    # ------------------------------------------------------------------
-
-    def _ensure_judge_image(self):
-        """Build the judge image if it doesn't already exist."""
-        image_name = settings.JUDGE_IMAGE_NAME
-        try:
-            self.client.images.get(image_name)
-        except ImageNotFound:
-            logger.info(f"Building judge image '{image_name}'...")
-            judge_dir = Path(__file__).resolve().parent.parent.parent.parent / "judge"
-            self.client.images.build(path=str(judge_dir), tag=image_name, rm=True)
-            logger.info(f"Judge image '{image_name}' built successfully.")
-        except DockerException as exc:
-            logger.error(f"Docker daemon unavailable: {exc}")
-            raise
-
-    def _ensure_extractor_image(self):
-        """Pull the extractor image if it doesn't already exist."""
-        image_name = settings.EXTRACTOR_IMAGE_NAME
-        try:
-            self.client.images.get(image_name)
-        except ImageNotFound:
-            logger.info(f"Pulling extractor image '{image_name}'...")
-            self.client.images.pull(image_name)
-            logger.info(f"Extractor image '{image_name}' pulled successfully.")
-        except DockerException as exc:
-            logger.error(f"Docker daemon unavailable: {exc}")
-            raise
-
-    # ------------------------------------------------------------------
-    # Volume mount helper
-    # ------------------------------------------------------------------
-
-    @staticmethod
-    def _get_volume_mount(read_only: bool = False) -> dict:
-        """
-        Returns the volume spec for mounting the shared tmpfs volume.
-        The container commands must be aware of the job_id subdirectory structure.
-        """
-        mode = "ro" if read_only else "rw"
-        return {
-            settings.JUDGING_VOLUME_NAME: {
-                "bind": settings.JUDGING_BASE_DIR_CONTAINER,
-                "mode": mode,
-            }
-        }
-
-    # ------------------------------------------------------------------
     # Phase A -- Extractor
     # ------------------------------------------------------------------
 
@@ -180,7 +131,9 @@ class JudgeService:
         req_file = f"{job_dir}/code/requirements.txt"
 
         script_template = load_script("builder.sh")
-        bash_script = fill_template(script_template, libs_dir=libs_dir, req_file=req_file)
+        bash_script = fill_template(
+            script_template, libs_dir=libs_dir, req_file=req_file
+        )
 
         container = None
         try:
@@ -240,6 +193,12 @@ class JudgeService:
         try:
             self._ensure_judge_image()
 
+            volumes = self._get_volume_mount(read_only=True)
+            volumes[settings.VALID_DATA_HOST_DIR] = {
+                "bind": settings.VALID_DATA_RUNNER_DIR,
+                "mode": "ro",
+            }
+
             container = self.client.containers.run(
                 image=settings.JUDGE_IMAGE_NAME,
                 command="python /app/judge.py",
@@ -250,7 +209,7 @@ class JudgeService:
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_period=settings.CONTAINER_CPU_PERIOD,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
-                volumes=self._get_volume_mount(read_only=True),
+                volumes=volumes,
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 environment={
                     "PYTHONPATH": f"{libs_dir}:{code_dir}:$PYTHONPATH",
@@ -298,9 +257,72 @@ class JudgeService:
         finally:
             self._remove_container(container, job_id, "Runner")
 
-    # ------------------------------------------------------------------
-    # Internal helpers
-    # ------------------------------------------------------------------
+    # --- Helpers ---
+
+    def _ensure_judge_image(self):
+        """Build the judge image if it doesn't already exist."""
+        image_name = settings.JUDGE_IMAGE_NAME
+        try:
+            logger.info(f"Building judge image '{image_name}'...")
+            judge_dir = Path(__file__).resolve().parent.parent.parent.parent / "judge"
+            self.client.images.build(path=str(judge_dir), tag=image_name, rm=True)
+            logger.info(f"Judge image '{image_name}' built successfully.")
+        except DockerException as exc:
+            logger.error(f"Docker daemon unavailable: {exc}")
+            raise
+
+    def _ensure_extractor_image(self):
+        """Pull the extractor image if it doesn't already exist."""
+        image_name = settings.EXTRACTOR_IMAGE_NAME
+        try:
+            logger.info(f"Pulling extractor image '{image_name}'...")
+            self.client.images.pull(image_name)
+            logger.info(f"Extractor image '{image_name}' pulled successfully.")
+        except DockerException as exc:
+            logger.error(f"Docker daemon unavailable: {exc}")
+            raise
+
+    # TODO: change this back
+    # def _ensure_judge_image(self):
+    #     """Build the judge image if it doesn't already exist."""
+    #     image_name = settings.JUDGE_IMAGE_NAME
+    #     try:
+    #         self.client.images.get(image_name)
+    #     except ImageNotFound:
+    #         logger.info(f"Building judge image '{image_name}'...")
+    #         judge_dir = Path(__file__).resolve().parent.parent.parent.parent / "judge"
+    #         self.client.images.build(path=str(judge_dir), tag=image_name, rm=True)
+    #         logger.info(f"Judge image '{image_name}' built successfully.")
+    #     except DockerException as exc:
+    #         logger.error(f"Docker daemon unavailable: {exc}")
+    #         raise
+
+    # def _ensure_extractor_image(self):
+    #     """Pull the extractor image if it doesn't already exist."""
+    #     image_name = settings.EXTRACTOR_IMAGE_NAME
+    #     try:
+    #         self.client.images.get(image_name)
+    #     except ImageNotFound:
+    #         logger.info(f"Pulling extractor image '{image_name}'...")
+    #         self.client.images.pull(image_name)
+    #         logger.info(f"Extractor image '{image_name}' pulled successfully.")
+    #     except DockerException as exc:
+    #         logger.error(f"Docker daemon unavailable: {exc}")
+    #         raise
+
+    @staticmethod
+    def _get_volume_mount(read_only: bool = False) -> dict:
+        """
+        Returns the volume spec for mounting the shared tmpfs volume.
+        The container commands must be aware of the job_id subdirectory structure.
+        """
+        mode = "ro" if read_only else "rw"
+        return {
+            settings.JUDGING_VOLUME_NAME: {
+                "bind": settings.JUDGING_BASE_DIR_CONTAINER,
+                "mode": mode,
+            }
+        }
 
     @staticmethod
     def _parse_fail_reason(logs: str, default: str = "Unknown error") -> str:

@@ -13,7 +13,6 @@ Exit-code semantics (consumed by the worker):
 import json
 import sys
 import time
-import os
 import traceback
 
 
@@ -45,8 +44,7 @@ def get_model_accuracy(predictions, labels) -> float:
 
 
 def run():
-    # Locate expected test data (placed alongside submission code).
-    test_data_path = os.environ.get("TEST_DATA_PATH", "/sandbox/code/test_data.csv")
+    test_data_path = "/data/valid.csv"
 
     try:
         from solution import preprocess, load_model, predict

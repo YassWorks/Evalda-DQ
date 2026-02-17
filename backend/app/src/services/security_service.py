@@ -72,7 +72,7 @@ class SecurityService:
 
     async def run_security_checks(self, file: UploadFile, sub_id: str):
         """Main entry point for handling a submission's security checks."""
-        self.builder_service.ensure_image()
+        self.builder_service._ensure_image()
 
         tmp_path = None
         submission_dir = None
