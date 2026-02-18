@@ -8,6 +8,10 @@ from app.utils.data import download_validation_data
 from app.src.settings.settings import settings
 import redis.asyncio as aioredis
 
+from slowapi import _rate_limit_exceeded_handler
+from slowapi.errors import RateLimitExceeded
+from app.src.auth.limiter import limiter
+
 
 logger = get_logger(__name__)
 
@@ -33,6 +37,13 @@ async def lifespan(app: FastAPI):
         logger.info("Downloading validation data...")
         download_validation_data(path="/mnt/valid_data")
         logger.info("Validation data downloaded successfully.")
+
+        # register the rate limiter
+        app.state.limiter = limiter
+
+        app.add_exception_handler(
+            RateLimitExceeded, _rate_limit_exceeded_handler
+        )  # will raise 429 too many requests
 
     except Exception as e:
         logger.error(f"Error creating Supabase client: {e}")
@@ -62,8 +73,3 @@ app.add_middleware(
 
 app.include_router(submissions.router)
 app.include_router(verdict.router)
-
-
-@app.get("/health")
-def health_check():
-    return {"status": "ok"}
