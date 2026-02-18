@@ -47,6 +47,23 @@ class SubmissionsService:
         )
         return response.data
 
+    async def get_submissions_remaining(self, current_user):
+        """Return how many submission attempts the current user's team has left."""
+        team_id = await self._get_team_id(current_user)
+        if team_id is None:
+            raise HTTPException(status_code=400, detail="User must be part of a team.")
+
+        response = await (
+            self.db.table("teams")
+            .select("submissions_count")
+            .eq("id", team_id)
+            .single()
+            .execute()
+        )
+        used = response.data["submissions_count"]
+        max_allowed = settings.MAX_SUBMISSIONS_PER_TEAM
+        return {"remaining": max(0, max_allowed - used), "max": max_allowed}
+
     async def handle_submission(self, current_user, file):
         """
         Orchestrate the submission flow.

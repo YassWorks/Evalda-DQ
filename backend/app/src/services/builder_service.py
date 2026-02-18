@@ -68,4 +68,3 @@ def get_builder_service(
 ) -> BuilderService:
     """Dependency provider for BuilderService."""
     return BuilderService(docker_service)
-

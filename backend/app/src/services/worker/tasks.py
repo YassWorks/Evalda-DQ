@@ -166,8 +166,6 @@ def process_submission(self, job_id: str):
     except JudgeContainerError as exc:
         logger.error(f"[{job_id}] Pipeline failed at {exc.phase}: {exc.message}")
 
-        user_message = f"Submission processing failed. Submission rejected."
-
         try:
             db.table("submissions").update({"status": "rejected"}).eq(
                 "id", job_id
@@ -177,7 +175,7 @@ def process_submission(self, job_id: str):
                 f"[{job_id}] Failed to update DB status to 'rejected'.", exc_info=True
             )
 
-        _stream_update(stream_key, "rejected", user_message, "0")
+        _stream_update(stream_key, "rejected", "Submission processing failed.", "0")
         raise exc
 
     except Exception as exc:

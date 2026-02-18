@@ -61,7 +61,7 @@ class JudgeService:
         container = None
         try:
             volumes = self._get_volume_mount(job_id, read_only=False)
-            
+
             container = self.docker.run_container(
                 image=settings.EXTRACTOR_IMAGE_NAME,
                 command=command,
@@ -73,7 +73,7 @@ class JudgeService:
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 user=self._container_user,
             )
-            
+
             result = container.wait(timeout=settings.SANDBOX_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
 
@@ -90,9 +90,7 @@ class JudgeService:
 
             if exit_code != 0:
                 reason = self.docker.parse_logs_for_error(
-                    stderr_logs, 
-                    _JUDGE_FAIL_PREFIX,
-                    default="Extraction failed."
+                    stderr_logs, _JUDGE_FAIL_PREFIX, default="Extraction failed."
                 )
                 raise JudgeContainerError("Extractor", reason)
 
@@ -137,7 +135,7 @@ class JudgeService:
                 tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
                 user=self._container_user,
             )
-            
+
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
 
@@ -195,7 +193,7 @@ class JudgeService:
                 },
                 user=self._container_user,
             )
-            
+
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
 
@@ -212,9 +210,7 @@ class JudgeService:
 
             if exit_code != 0:
                 reason = self.docker.parse_logs_for_error(
-                    stderr_logs,
-                    _JUDGE_FAIL_PREFIX,
-                    default="Execution failed."
+                    stderr_logs, _JUDGE_FAIL_PREFIX, default="Execution failed."
                 )
                 raise JudgeContainerError("Runner", reason)
 
@@ -243,14 +239,13 @@ class JudgeService:
         self.docker.ensure_image(
             image_name=settings.JUDGE_IMAGE_NAME,
             operation="build",
-            build_context=judge_dir
+            build_context=judge_dir,
         )
 
     def _ensure_extractor_image(self):
         """Pull the extractor image if it doesn't already exist."""
         self.docker.ensure_image(
-            image_name=settings.EXTRACTOR_IMAGE_NAME,
-            operation="pull"
+            image_name=settings.EXTRACTOR_IMAGE_NAME, operation="pull"
         )
 
     def _get_volume_mount(self, job_id: str, read_only: bool = False) -> dict:
@@ -275,4 +270,3 @@ def get_judge_service(
 ) -> JudgeService:
     """Dependency provider for JudgeService."""
     return JudgeService(docker_service)
-

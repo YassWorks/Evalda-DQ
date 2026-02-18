@@ -1,12 +1,18 @@
 "use client";
 
 import { useCallback, useRef, useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Loader2 } from "lucide-react";
+import { Loader2, HelpCircle } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { submitSolution } from "@/lib/actions/submit";
+import { Card } from "@/components/ui/card";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { submitSolution, getSubmissionsRemaining } from "@/lib/actions/submit";
 import { useVerdictStream } from "@/hooks/use-verdict-stream";
 import { createClient } from "@/lib/supabase/client";
 import { FileUploadZone } from "./file-upload-zone";
@@ -22,7 +28,21 @@ export function SubmitForm() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const hasScheduledClearRef = useRef(false);
 
-  const { isStreaming, verdictData, error: streamError, connect, disconnect, pendingSession } = useVerdictStream();
+  const queryClient = useQueryClient();
+
+  const {
+    isStreaming,
+    verdictData,
+    error: streamError,
+    connect,
+    disconnect,
+    pendingSubmissionId,
+  } = useVerdictStream();
+
+  const { data: attemptsData } = useQuery({
+    queryKey: ["submissions-remaining"],
+    queryFn: getSubmissionsRemaining,
+  });
 
   const submission = useMutation({
     mutationFn: async (selectedFile: File) => {
@@ -32,6 +52,7 @@ export function SubmitForm() {
     },
     onSuccess: async (data) => {
       toast.success("Submission uploaded successfully");
+      queryClient.invalidateQueries({ queryKey: ["submissions-remaining"] });
 
       const supabase = createClient();
       const { data: sessionData } = await supabase.auth.getSession();
@@ -129,14 +150,16 @@ export function SubmitForm() {
   };
 
   const isProcessing = submission.isPending || isStreaming;
-  const isComplete = verdictData?.status === "completed";
+  const isComplete = verdictData?.status === "accepted";
 
-  // Auto-clear file when evaluation is complete
   useEffect(() => {
     if (isComplete && !hasScheduledClearRef.current) {
       hasScheduledClearRef.current = true;
       const timer = setTimeout(() => {
-        handleRemoveFile();
+        setFile(null);
+        if (fileInputRef.current) {
+          fileInputRef.current.value = "";
+        }
         hasScheduledClearRef.current = false;
       }, 500);
       return () => {
@@ -146,9 +169,8 @@ export function SubmitForm() {
     }
   }, [isComplete]);
 
-  // Auto-reconnect to pending session on mount
   useEffect(() => {
-    if (!pendingSession) return;
+    if (!pendingSubmissionId) return;
 
     const reconnect = async () => {
       const supabase = createClient();
@@ -156,22 +178,49 @@ export function SubmitForm() {
       const token = sessionData.session?.access_token;
 
       if (token) {
-        connect(pendingSession.submissionId, token);
+        connect(pendingSubmissionId, token);
       }
     };
 
     reconnect();
-  }, [pendingSession, connect]);
+  }, [pendingSubmissionId, connect]);
 
   return (
     <div className="w-full max-w-3xl space-y-6">
-      {/* Header with title and buttons */}
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
           <h1 className="text-2xl font-bold">Submit Solution</h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Upload your solution as a .zip file (max 50 MB)
-          </p>
+          <div className="flex items-center gap-1.5 mt-1">
+            <p className="text-sm text-muted-foreground">
+              Upload your solution as a .zip file (max 50 MB)
+            </p>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <HelpCircle className="h-3.5 w-3.5 text-muted-foreground/60 cursor-help shrink-0" />
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="max-w-[220px]">
+                <p>
+                  Each team is allowed a limited number of submission attempts.
+                  Once used up, no further submissions can be made.
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          {attemptsData && (
+            <Card className="inline-flex items-center px-2 py-1 mt-2 rounded-full border bg-card/50 backdrop-blur-sm">
+              <span
+                className={
+                  attemptsData.remaining === 0
+                    ? "text-destructive font-medium text-xs"
+                    : attemptsData.remaining <= 3
+                      ? "text-amber-500 dark:text-amber-400 font-medium text-xs"
+                      : "text-muted-foreground text-xs"
+                }
+              >
+                {attemptsData.remaining} / {attemptsData.max} attempts remaining
+              </span>
+            </Card>
+          )}
         </div>
         <div className="flex flex-col gap-2">
           <Button
@@ -199,7 +248,6 @@ export function SubmitForm() {
         </div>
       </div>
 
-      {/* File upload zone */}
       <FileUploadZone
         file={file}
         isDragging={isDragging}
@@ -213,7 +261,6 @@ export function SubmitForm() {
         onZoneClick={() => !isProcessing && fileInputRef.current?.click()}
       />
 
-      {/* Verdict progress */}
       {(isProcessing || verdictData) && (
         <VerdictProgress
           isPending={submission.isPending}
@@ -224,7 +271,6 @@ export function SubmitForm() {
         />
       )}
 
-      {/* Confirmation dialog */}
       <SubmitConfirmationDialog
         open={showConfirm}
         fileName={file?.name || null}

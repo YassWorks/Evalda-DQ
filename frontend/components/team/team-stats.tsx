@@ -16,7 +16,7 @@ export function TeamStats({
       <Card className="flex items-center px-4 py-3">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
-            Total Submissions:
+            Accepted Submissions:
           </span>
           <span className="text-xl font-bold">{submissionsCount}</span>
         </div>

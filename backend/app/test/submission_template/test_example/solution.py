@@ -21,9 +21,9 @@ def predict(df, model):
     # ------------------ PREDICTION LOGIC ------------------
 
     predictions = df
-
+    
     # ------------------ END PREDICTION LOGIC ------------------
-    return predictions
+    return None
 
 
 # ----------------------------------------------------------------

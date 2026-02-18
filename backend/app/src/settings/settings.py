@@ -8,7 +8,7 @@ class Settings:
     SUPABASE_URL: str = os.getenv("SUPABASE_URL")
     SUPABASE_KEY: str = os.getenv("SUPABASE_KEY")
 
-    MAX_SUBMISSIONS_PER_TEAM: int = 3
+    MAX_SUBMISSIONS_PER_TEAM: int = 20
     PREFIX: str = "~/app/.cache/dqjudge"
 
     DEFAULT_PATHS: dict = {"logs": str(Path(f"{PREFIX}/logs").expanduser())}
@@ -60,7 +60,9 @@ class Settings:
     JUDGING_BASE_DIR_CONTAINER = "/judging"
 
     # --- validation data settings ---
-    VALID_DATA_HOST_DIR: str = os.getenv("VALID_DATA_HOST_DIR")  # <-- value fed at runtime via compose.yml
+    VALID_DATA_HOST_DIR: str = os.getenv(
+        "VALID_DATA_HOST_DIR"
+    )  # <-- value fed at runtime via compose.yml
     VALID_DATA_RUNNER_DIR: str = "/data"
 
     # ---------------------------------------------------
