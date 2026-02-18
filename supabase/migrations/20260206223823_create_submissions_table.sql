@@ -42,26 +42,23 @@ CREATE INDEX idx_submissions_created_at ON public.submissions (created_at DESC);
 -------------------------------
 ALTER TABLE public.submissions ENABLE ROW LEVEL SECURITY;
 
--- Team members can view their team's submissions
+-- Team members and admins can view submissions
 CREATE POLICY "Team members can view their team submissions" ON public.submissions FOR
 SELECT USING (
-    EXISTS (
-        SELECT 1
-        FROM public.profiles
-        WHERE
-            profiles.team_id = submissions.team_id
-            AND profiles.id = auth.uid ()
-    )
-);
+        public.is_admin ()
+        OR EXISTS (
+            SELECT 1
+            FROM public.profiles
+            WHERE
+                profiles.team_id = submissions.team_id
+                AND profiles.id = (
+                    select auth.uid ()
+                )
+        )
+    );
 
 -- Users can't update or delete submissions, only view them
 -- This will allow us to manage submissions cleanly from the backend.
-
--- Note to self: is_admin() still counts as `authenticated` role so even admins are blocked this way.
-CREATE POLICY "Admins have full access to submissions" ON public.submissions
-    FOR ALL
-    USING (public.is_admin())
-    WITH CHECK (public.is_admin());
 
 -------------------------------
 -- Permissions
