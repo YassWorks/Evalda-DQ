@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, UploadFile, File, Request
+from fastapi import APIRouter, Depends, UploadFile, File, Request, Query
 from app.src.auth.rules import get_current_user
 from app.utils.logger import get_logger
 from app.src.services.submissions_service import (
@@ -27,11 +27,13 @@ async def get_my_submissions(
 @limiter.limit("10/minute")
 async def get_team_sub(
     request: Request,
+    page: int = Query(1, ge=1),
+    page_size: int = Query(10, ge=1, le=100),
     current_user=Depends(get_current_user),
     submissions_service: SubmissionsService = Depends(get_submission_service),
 ):
-    """Fetches all submissions for the team of the currently authenticated user."""
-    return await submissions_service.get_team_submissions(current_user)
+    """Fetches paginated submissions for the team of the currently authenticated user."""
+    return await submissions_service.get_team_submissions(current_user, page=page, page_size=page_size)
 
 
 @router.get("/remaining")

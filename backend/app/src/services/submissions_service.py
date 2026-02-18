@@ -33,8 +33,8 @@ class SubmissionsService:
         )
         return response.data
 
-    async def get_team_submissions(self, current_user):
-        """Fetch all submissions for the current user's team."""
+    async def get_team_submissions(self, current_user, page: int = 1, page_size: int = 10):
+        """Fetch paginated submissions for the current user's team."""
         team_id = await self._get_team_id(current_user)
         if team_id is None:
             logger.warning(
@@ -42,10 +42,23 @@ class SubmissionsService:
             )
             raise HTTPException(status_code=400, detail="User must be part of a team.")
 
+        from_index = (page - 1) * page_size
+        to_index = from_index + page_size - 1
+
         response = await (
-            self.db.table("submissions").select("*").eq("team_id", team_id).execute()
+            self.db.table("submissions")
+            .select("*", count="exact")
+            .eq("team_id", team_id)
+            .order("created_at", desc=True)
+            .range(from_index, to_index)
+            .execute()
         )
-        return response.data
+        return {
+            "data": response.data,
+            "total": response.count,
+            "page": page,
+            "page_size": page_size,
+        }
 
     async def get_submissions_remaining(self, current_user):
         """Return how many submission attempts the current user's team has left."""

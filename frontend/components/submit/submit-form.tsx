@@ -18,6 +18,7 @@ import { createClient } from "@/lib/supabase/client";
 import { FileUploadZone } from "./file-upload-zone";
 import { VerdictProgress } from "./verdict-progress";
 import { SubmitConfirmationDialog } from "./submit-confirmation-dialog";
+import { AttemptsRemaining } from "./attempts-remaining";
 
 const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50 MB
 
@@ -210,19 +211,10 @@ export function SubmitForm() {
             </Tooltip>
           </div>
           {attemptsData && (
-            <Card className="inline-flex items-center px-2 py-1 mt-2 rounded-full border bg-card/50 backdrop-blur-sm">
-              <span
-                className={
-                  attemptsData.remaining === 0
-                    ? "text-destructive font-medium text-xs"
-                    : attemptsData.remaining <= 3
-                      ? "text-amber-500 dark:text-amber-400 font-medium text-xs"
-                      : "text-muted-foreground text-xs"
-                }
-              >
-                {attemptsData.remaining} / {attemptsData.max} attempts remaining
-              </span>
-            </Card>
+            <AttemptsRemaining
+              remaining={attemptsData.remaining}
+              max={attemptsData.max}
+            />
           )}
         </div>
         <div className="flex flex-col gap-2">

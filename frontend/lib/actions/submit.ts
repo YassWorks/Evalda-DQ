@@ -30,7 +30,7 @@ export async function submitSolution(formData: FormData) {
   return (await response.json()) as { submission_id: string };
 }
 
-export async function getTeamSubmissions() {
+export async function getTeamSubmissions(page: number = 1, pageSize: number = 10) {
   const supabase = await createClient();
   const {
     data: { session },
@@ -40,7 +40,8 @@ export async function getTeamSubmissions() {
     throw new Error("Not authenticated");
   }
 
-  const response = await fetch(`${BACKEND_URL}/submissions/team`, {
+  const params = new URLSearchParams({ page: String(page), page_size: String(pageSize) });
+  const response = await fetch(`${BACKEND_URL}/submissions/team?${params}`, {
     headers: {
       Authorization: `Bearer ${session.access_token}`,
     },
@@ -52,7 +53,7 @@ export async function getTeamSubmissions() {
     throw new Error(error.detail || "Failed to fetch submissions");
   }
 
-  return (await response.json()) as import("@/lib/types").Submission[];
+  return (await response.json()) as import("@/lib/types").PaginatedSubmissions;
 }
 
 export async function getSubmissionsRemaining() {
