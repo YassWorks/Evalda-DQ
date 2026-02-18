@@ -220,7 +220,7 @@ export function SubmitForm() {
         <div className="flex flex-col gap-2">
           <Button
             onClick={handleSubmit}
-            disabled={!file || isProcessing}
+            disabled={!file || isProcessing || (attemptsData?.remaining ?? 1) === 0}
             size="sm"
           >
             {submission.isPending ? (
@@ -247,6 +247,7 @@ export function SubmitForm() {
         file={file}
         isDragging={isDragging}
         isProcessing={isProcessing}
+        disabled={(attemptsData?.remaining ?? 1) === 0}
         fileInputRef={fileInputRef}
         onDrop={handleDrop}
         onDragOver={handleDragOver}

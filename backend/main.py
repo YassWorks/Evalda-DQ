@@ -12,6 +12,7 @@ from app.utils.janitor import background_janitor_loop
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from app.src.auth.limiter import limiter
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 
 logger = get_logger(__name__)
@@ -69,6 +70,11 @@ app = FastAPI(
     openapi_url=None,
     docs_url=None,
     redoc_url=None,
+)
+
+
+app.add_middleware(
+    ProxyHeadersMiddleware, trusted_hosts=["*"]  # nginx
 )
 
 
