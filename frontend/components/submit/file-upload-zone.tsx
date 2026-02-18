@@ -7,6 +7,7 @@ interface FileUploadZoneProps {
   file: File | null;
   isDragging: boolean;
   isProcessing: boolean;
+  disabled?: boolean;
   fileInputRef: React.RefObject<HTMLInputElement | null>;
   onDrop: (e: React.DragEvent) => void;
   onDragOver: (e: React.DragEvent) => void;
@@ -20,6 +21,7 @@ export function FileUploadZone({
   file,
   isDragging,
   isProcessing,
+  disabled,
   fileInputRef,
   onDrop,
   onDragOver,
@@ -39,7 +41,7 @@ export function FileUploadZone({
         isDragging
           ? "border-primary bg-primary/5"
           : "border-muted-foreground/25 hover:border-muted-foreground/50",
-        isProcessing && "pointer-events-none opacity-60",
+        (isProcessing || disabled) && "pointer-events-none opacity-60",
       )}
     >
       <input
@@ -48,7 +50,7 @@ export function FileUploadZone({
         accept=".zip"
         onChange={onInputChange}
         className="hidden"
-        disabled={isProcessing}
+        disabled={isProcessing || disabled}
       />
 
       {file ? (

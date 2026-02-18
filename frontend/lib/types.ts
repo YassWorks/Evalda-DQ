@@ -46,3 +46,10 @@ export interface Submission {
   final_score: number;
   created_at: string;
 }
+
+export interface PaginatedSubmissions {
+  data: Submission[];
+  total: number;
+  page: number;
+  page_size: number;
+}

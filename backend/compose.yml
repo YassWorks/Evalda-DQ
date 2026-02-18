@@ -1,5 +1,20 @@
 services:
   # ---------------------------------------------------------------------------
+  # Nginx
+  # ---------------------------------------------------------------------------
+  nginx:
+    image: nginx:alpine
+    container_name: dq-nginx
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    ports:
+      - "8000:80"
+    depends_on:
+      - dq-backend
+    networks:
+      - app_network
+
+  # ---------------------------------------------------------------------------
   # Redis
   # ---------------------------------------------------------------------------
   redis:
@@ -24,8 +39,6 @@ services:
     command: uvicorn main:app --host 0.0.0.0 --port 8000 --ws websockets
     group_add:
       - "${DOCKER_GID:-0}"
-    ports:
-      - "8000:8000"
     env_file:
       - .env
     depends_on:
