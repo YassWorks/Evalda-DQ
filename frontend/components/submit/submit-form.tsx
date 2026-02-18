@@ -196,12 +196,15 @@ export function SubmitForm() {
             </p>
             <Tooltip>
               <TooltipTrigger asChild>
-                <HelpCircle className="h-3.5 w-3.5 text-muted-foreground/60 cursor-help shrink-0" />
+                <HelpCircle className="h-3.5 w-4 text-muted-foreground/60 cursor-help shrink-0" />
               </TooltipTrigger>
               <TooltipContent side="bottom" className="max-w-[220px]">
                 <p>
                   Each team is allowed a limited number of submission attempts.
-                  Once used up, no further submissions can be made.
+                  <br />
+                  <br />
+                  Failed submissions will not count against your limit, but
+                  once used up, no further submissions can be made.
                 </p>
               </TooltipContent>
             </Tooltip>
