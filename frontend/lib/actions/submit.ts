@@ -29,3 +29,53 @@ export async function submitSolution(formData: FormData) {
 
   return (await response.json()) as { submission_id: string };
 }
+
+export async function getTeamSubmissions() {
+  const supabase = await createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    throw new Error("Not authenticated");
+  }
+
+  const response = await fetch(`${BACKEND_URL}/submissions/team`, {
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Failed to fetch submissions" }));
+    throw new Error(error.detail || "Failed to fetch submissions");
+  }
+
+  return (await response.json()) as import("@/lib/types").Submission[];
+}
+
+export async function getSubmissionsRemaining() {
+  const supabase = await createClient();
+  const {
+    data: { session },
+  } = await supabase.auth.getSession();
+
+  if (!session?.access_token) {
+    throw new Error("Not authenticated");
+  }
+
+  const response = await fetch(`${BACKEND_URL}/submissions/remaining`, {
+    headers: {
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    cache: "no-store",
+  });
+
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: "Failed to fetch remaining submissions" }));
+    throw new Error(error.detail || "Failed to fetch remaining submissions");
+  }
+
+  return (await response.json()) as { remaining: number; max: number };
+}

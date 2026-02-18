@@ -1,19 +1,7 @@
-# ----------------------------------------------------------------
-# IMPORTANT: This template will be used to evaluate your solution.
-#
-# Do NOT change the function signatures.
-# And ensure that your code runs within the time limits.
-# The time calculation will be computed for the predict function only.
-#
-# Good luck!
-# ----------------------------------------------------------------
-
-
-# Import necessary libraries here
+import torch
 
 
 def preprocess(df):
-    # Implement any preprocessing steps required for your model here.
     return df
 
 
@@ -21,11 +9,9 @@ def load_model():
     model = None
     # ------------------ MODEL LOADING LOGIC ------------------
 
-    # Inside this block, load your trained model.
-    # --- Example ---
-    # import joblib
-    # model = joblib.load('path_to_your_model_file')
-
+    # model = torch.load("model.pth", map_location="cpu")
+    # model.eval()
+    
     # ------------------ END MODEL LOADING LOGIC ------------------
     return model
 
@@ -34,15 +20,10 @@ def predict(df, model):
     predictions = None
     # ------------------ PREDICTION LOGIC ------------------
 
-    # Inside this block, load your trained model and generate predictions.
-    # This function should only contain prediction login.
-    # It must be efficient and run within the time limits.
-    #
-    # --- Example ---
-    # predictions = model.predict(df)
-
+    predictions = df
+    
     # ------------------ END PREDICTION LOGIC ------------------
-    return predictions
+    return None
 
 
 # ----------------------------------------------------------------
@@ -53,15 +34,12 @@ def predict(df, model):
 
 def run(df) -> tuple[float, float, float]:
     from time import time
-
-    # Load the processed data:
+    
     df_processed = preprocess(df)
 
-    # Load the model:
     model = load_model()
     size = get_model_size(model)
 
-    # Get the predictions and time taken:
     start = time.perf_counter()
     predictions = predict(df_processed, model)
 

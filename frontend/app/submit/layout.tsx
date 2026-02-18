@@ -39,7 +39,13 @@ export default function SubmitLayout({
   children: React.ReactNode;
 }) {
   return (
-    <Suspense fallback={<AppLayoutWrapper><div /></AppLayoutWrapper>}>
+    <Suspense
+      fallback={
+        <AppLayoutWrapper>
+          <div />
+        </AppLayoutWrapper>
+      }
+    >
       <SubmitLayoutContent>{children}</SubmitLayoutContent>
     </Suspense>
   );

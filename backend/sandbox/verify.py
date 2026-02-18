@@ -1,4 +1,3 @@
-import json
 import os
 import sys
 import zipfile
@@ -30,6 +29,12 @@ MODEL_PREFIX = "model"
 ZIP_HEADER = b"PK\x03\x04"
 
 
+SECURITY_BREACH_MSG = "Security breach detected. Submission rejected."
+UNEXPECTED_ERROR_MSG = (
+    "An unexpected error occurred during validation. Please try again or contact us."
+)
+
+
 def fail(reason: str):
     """Writes failure reason to stderr and exits with code 1."""
     print(f"[SECURITY FAIL] {reason}", file=sys.stderr)
@@ -37,8 +42,7 @@ def fail(reason: str):
 
 
 def succeed():
-    """Writes success message to stdout and exits with code 0."""
-    print("[SECURITY PASS] Verification successful", file=sys.stdout)
+    """Exits with code 0."""
     sys.exit(0)
 
 
@@ -51,7 +55,7 @@ def check_outer_magic_bytes(file_path: str):
         header = f.read(4)
 
     if header != ZIP_HEADER:
-        fail(f"Invalid file signature. Expected ZIP magic bytes, got {header!r}.")
+        fail("Invalid file signature. Expected .zip file.")
 
 
 def check_inner_file_is_text(zf: zipfile.ZipFile, info: zipfile.ZipInfo):
@@ -63,14 +67,10 @@ def check_inner_file_is_text(zf: zipfile.ZipFile, info: zipfile.ZipInfo):
         with zf.open(info) as f:
             chunk = f.read(1024)
             if b"\0" in chunk:
-                fail(
-                    f"File '{info.filename}' has a text extension but contains binary data (Null bytes)."
-                )
+                fail(SECURITY_BREACH_MSG)
     except RuntimeError as e:
         if "encrypted" in str(e):
-            fail(
-                f"File '{info.filename}' is password protected. Encrypted zips are forbidden."
-            )
+            fail("File is password protected. Encrypted zips are forbidden.")
         raise e
 
 
@@ -93,45 +93,39 @@ def validate_submission(file_path: str):
                     continue
 
                 if filename.startswith("/") or ".." in filename:
-                    fail(f"Path traversal attempt detected: '{filename}'")
+                    fail(SECURITY_BREACH_MSG)
 
                 path_parts = filename.split("/")
                 for part in path_parts:
                     if part.startswith(".") and part not in [".", ".."]:
-                        fail(f"Hidden file/directory detected: '{filename}'")
+                        fail(SECURITY_BREACH_MSG)
 
                 # -------------------------------------------
 
                 # --2. Zip bomb checks --
                 total_uncompressed += info.file_size
                 if total_uncompressed > MAX_UNCOMPRESSED_SIZE:
-                    fail(
-                        f"Total uncompressed size exceeds limit ({MAX_UNCOMPRESSED_SIZE/1024/1024}MB). Possible Zip Bomb."
-                    )
+                    fail(SECURITY_BREACH_MSG)
 
                 # Compression ratio check for files larger than 1 KB.
                 if info.compress_size > 0 and info.file_size > 1024:
                     ratio = info.file_size / info.compress_size
                     if ratio > MAX_COMPRESSION_RATIO:
-                        fail(
-                            f"High compression ratio ({int(ratio)}x) detected in '{filename}'. Possible Zip Bomb."
-                        )
+                        fail(SECURITY_BREACH_MSG)
 
                 # -------------------------------------------
 
                 # --3. Symlink check (Unix-specific) --
                 # In Unix mode bits, 0xA000 marks a symlink.
                 if (info.external_attr >> 16) & 0xA000 == 0xA000:
-                    fail(
-                        f"Symbolic link detected: '{filename}'. Symlinks are forbidden."
-                    )
+                    fail("Symbolic link detected. Symlinks are forbidden.")
 
                 # -------------------------------------------
 
                 # --4. Allowed structure and extensions --
                 if "/" in filename:
                     fail(
-                        f"Nested directory structures are not allowed. File '{filename}' must be at root."
+                        "Nested directory structures are not allowed. File must be at root."
                     )
 
                 _, ext = os.path.splitext(filename)
@@ -166,17 +160,17 @@ def validate_submission(file_path: str):
 
     except zipfile.BadZipFile:
         fail("File is not a valid ZIP archive or is corrupted.")
-    except Exception as e:
-        fail(f"Internal Verification Error: {str(e)}")
+    except Exception:
+        fail(UNEXPECTED_ERROR_MSG)
 
 
 if __name__ == "__main__":
     if len(sys.argv) < 2:
-        fail("Usage: python verify.py <input_zip>")
+        fail(UNEXPECTED_ERROR_MSG)
 
     input_path = sys.argv[1]
     if not os.path.exists(input_path):
-        fail("Input file not found inside container.")
+        fail(UNEXPECTED_ERROR_MSG)
 
     validate_submission(input_path)
     succeed()

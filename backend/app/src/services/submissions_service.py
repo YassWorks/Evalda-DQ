@@ -3,7 +3,11 @@ from fastapi import HTTPException, Depends
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
-from app.src.services.security_service import SecurityService, SecurityCheckError
+from app.src.services.security_service import (
+    SecurityService,
+    SecurityCheckError,
+    get_security_service,
+)
 from app.src.services.worker.tasks import process_submission
 from app.src.db.client import SupabaseDbDep
 from supabase import AsyncClient
@@ -43,6 +47,23 @@ class SubmissionsService:
         )
         return response.data
 
+    async def get_submissions_remaining(self, current_user):
+        """Return how many submission attempts the current user's team has left."""
+        team_id = await self._get_team_id(current_user)
+        if team_id is None:
+            raise HTTPException(status_code=400, detail="User must be part of a team.")
+
+        response = await (
+            self.db.table("teams")
+            .select("submissions_count")
+            .eq("id", team_id)
+            .single()
+            .execute()
+        )
+        used = response.data["submissions_count"]
+        max_allowed = settings.MAX_SUBMISSIONS_PER_TEAM
+        return {"remaining": max(0, max_allowed - used), "max": max_allowed}
+
     async def handle_submission(self, current_user, file):
         """
         Orchestrate the submission flow.
@@ -55,19 +76,39 @@ class SubmissionsService:
             f"[SUBMISSION] Starting handle_submission for user: {current_user.id}"
         )
 
-        extension = Path(file.filename).suffix
-        if extension != ".zip":
-            logger.warning(
-                f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}"
-            )
-            raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
-
+        # check if team has submissions left
         user_team_id = await self._get_team_id(current_user)
         if user_team_id is None:
             logger.warning(
                 f"[SUBMISSION] Rejected: User {current_user.id} is not part of any team."
             )
             raise HTTPException(status_code=400, detail="User must be part of a team.")
+
+        current_submission_count = (
+            await self.db.table("teams")
+            .select("submissions_count")
+            .eq("id", user_team_id)
+            .single()
+            .execute()
+        )
+
+        submissions_left = (
+            settings.MAX_SUBMISSIONS_PER_TEAM
+            - current_submission_count.data["submissions_count"]
+        )
+
+        if submissions_left <= 0:
+            logger.warning(
+                f"[SUBMISSION] Rejected: User {current_user.id} has no submissions left in team {user_team_id}."
+            )
+            raise HTTPException(status_code=400, detail="No submissions left.")
+
+        extension = Path(file.filename).suffix
+        if extension != ".zip":
+            logger.warning(
+                f"[SUBMISSION] Rejected: Invalid file extension '{extension}' from user {current_user.id}"
+            )
+            raise HTTPException(status_code=400, detail="Only .zip files are accepted.")
 
         try:
             sub_id = await self._create_starter_submission_record(current_user)
@@ -210,13 +251,8 @@ class SubmissionsService:
             raise HTTPException(500, "Failed to queue submission for evaluation.")
 
 
-def get_security_service():
-    """Dependency provider for SecurityService."""
-    return SecurityService()
-
-
 def get_submission_service(
-    db: SupabaseDbDep, security_service=Depends(get_security_service)
+    db: SupabaseDbDep, security_service: SecurityService = Depends(get_security_service)
 ) -> SubmissionsService:
     """Dependency provider for SubmissionsService."""
     return SubmissionsService(db, security_service)

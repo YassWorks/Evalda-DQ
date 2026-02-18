@@ -1,93 +1,70 @@
 from pathlib import Path
 
-import docker
-from docker.errors import DockerException, ImageNotFound
-from fastapi import HTTPException
+from fastapi import Depends
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
+from app.src.services.docker_service import DockerService, get_docker_service
 
 logger = get_logger(__name__)
 
 
 class BuilderService:
     """
-    Handles Docker operations for sandbox container management.
-    This is only used for the security check before storing the .zip file.
+    Handles security validation sandbox for uploaded submissions.
+    Runs a lightweight container to verify zip file safety before storage.
     """
 
-    def __init__(self):
-        self._client: docker.DockerClient | None = None
+    def __init__(self, docker_service: DockerService):
+        self.docker = docker_service
 
-    @property
-    def client(self) -> docker.DockerClient:
-        if self._client is None:
-            self._client = docker.from_env()
-        return self._client
+    def ensure_sandbox_image(self):
+        """Ensure the sandbox image is available, building it if necessary."""
+        sandbox_dir = Path(__file__).resolve().parent.parent.parent.parent / "sandbox"
+        self.docker.ensure_image(
+            image_name=settings.SANDBOX_IMAGE_NAME,
+            operation="build",
+            build_context=sandbox_dir,
+        )
 
-    def ensure_image(self):
-        """Checks if the sandbox image is available, and builds it if not. Raises 503 if Docker is unavailable."""
-        try:
-            self.client.images.get(settings.SANDBOX_IMAGE_NAME)
-        except ImageNotFound:
-            logger.info(f"Building sandbox image '{settings.SANDBOX_IMAGE_NAME}'...")
-            sandbox_dir = (
-                Path(__file__).resolve().parent.parent.parent.parent / "sandbox"
-            )
-            self.client.images.build(
-                path=str(sandbox_dir), tag=settings.SANDBOX_IMAGE_NAME, rm=True
-            )
-        except DockerException as exc:
-            logger.error(f"Docker daemon unavailable for sandbox checks: {exc}")
-            raise HTTPException(
-                status_code=503,
-                detail="Sandbox service is unavailable. Backend cannot access Docker daemon.",
-            )
-
-    def run_container(self, container_path: str, sub_id: str):
+    def run_security_container(self, sub_id: str):
         """
-        Runs Docker container and blocks until it finishes.
+        Run Docker container for security checks and block until it finishes.
+        Mounts only this submission's directory for filesystem isolation.
+        Returns the container object for log inspection.
         """
-        try:
-            container = self.client.containers.run(
-                image=settings.SANDBOX_IMAGE_NAME,
-                command=[container_path],
-                name=f"dqjudge-{sub_id}",
-                detach=True,
-                network_mode="none",
-                read_only=True,
-                mem_limit=settings.SANDBOX_MEM_LIMIT,
-                cpu_period=settings.CONTAINER_CPU_PERIOD,
-                cpu_quota=settings.SANDBOX_CPU_QUOTA,
-                pids_limit=64,
-                volumes={
-                    settings.SUBMISSIONS_VOLUME_NAME: {
-                        "bind": "/sandbox_input",
-                        "mode": "ro",
-                    },
-                },
-                tmpfs={
-                    "/tmp": "rw,noexec,nosuid,size=10m",
-                },
-                cap_drop=["ALL"],
-                security_opt=["no-new-privileges"],
-            )
-            container.wait()
-            return container
-        except DockerException as exc:
-            logger.error(
-                f"[{sub_id}] Docker daemon unavailable during sandbox run: {exc}"
-            )
-            raise HTTPException(
-                status_code=503,
-                detail="Sandbox service is unavailable. Backend cannot run Docker sandbox.",
-            )
+        volume_root = self.docker.get_volume_mountpoint(
+            settings.SUBMISSIONS_VOLUME_NAME
+        )
+        host_submission_dir = f"{volume_root}/{sub_id}"
+        container_file_path = "/input/submission.zip"
 
-    @staticmethod
-    def remove_container(container):
-        """Removes a Docker container."""
-        if container:
-            try:
-                container.remove(force=True)
-            except Exception as exc:
-                logger.warning(f"Failed to remove container {container.id}: {exc}")
+        volumes = {
+            host_submission_dir: {
+                "bind": "/input",
+                "mode": "ro",
+            },
+        }
+
+        container = self.docker.run_container(
+            image=settings.SANDBOX_IMAGE_NAME,
+            command=[container_file_path],
+            name=f"dqjudge-{sub_id}",
+            volumes=volumes,
+            network_mode="none",
+            mem_limit=settings.SANDBOX_MEM_LIMIT,
+            cpu_quota=settings.SANDBOX_CPU_QUOTA,
+            read_only=True,
+            pids_limit=64,
+            tmpfs={"/tmp": "rw,noexec,nosuid,nodev,size=10m"},
+        )
+
+        container.wait()
+        return container
+
+
+def get_builder_service(
+    docker_service: DockerService = Depends(get_docker_service),
+) -> BuilderService:
+    """Dependency provider for BuilderService."""
+    return BuilderService(docker_service)

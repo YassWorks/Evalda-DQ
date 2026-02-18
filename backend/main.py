@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from supabase import acreate_client
 from app.src.routers import submissions, verdict
 from app.utils.logger import get_logger
+from app.utils.data import download_validation_data
 from app.src.settings.settings import settings
 import redis.asyncio as aioredis
 
@@ -27,6 +28,11 @@ async def lifespan(app: FastAPI):
             settings.REDIS_URL, decode_responses=True
         )
         logger.info("Redis connection pool created successfully.")
+
+        # download validation data to a shared volume
+        logger.info("Downloading validation data...")
+        download_validation_data(path="/mnt/valid_data")
+        logger.info("Validation data downloaded successfully.")
 
     except Exception as e:
         logger.error(f"Error creating Supabase client: {e}")

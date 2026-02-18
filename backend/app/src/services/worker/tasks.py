@@ -7,10 +7,8 @@ import redis
 from app.src.services.worker.worker import celery_app
 from app.src.settings.settings import settings
 from app.src.db.client import get_sync_client
-from app.src.services.judge_service import (
-    JudgeService,
-    JudgeContainerError,
-)
+from app.src.services.judge_service import JudgeContainerError, JudgeService
+from app.src.services.docker_service import DockerService
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -22,10 +20,7 @@ redis_client = redis.Redis(
     decode_responses=True,
 )
 
-
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
+# --- Helpers ---
 
 
 def _stream_update(stream_key: str, status: str, message: str, progress: str, **extra):
@@ -51,11 +46,6 @@ def _download_submission(db, s3_key: str, dest: Path):
     dest.write_bytes(data)
 
 
-# ---------------------------------------------------------------------------
-# Main task
-# ---------------------------------------------------------------------------
-
-
 @celery_app.task(bind=True)
 def process_submission(self, job_id: str):
     """Celery task: download, extract, build, and run a submission."""
@@ -67,7 +57,7 @@ def process_submission(self, job_id: str):
         # Setup: DB client, job directory, download zip
         # ------------------------------------------------------------------
         db = get_sync_client()
-        judge_service = JudgeService()
+        judge_service = JudgeService(DockerService())
 
         logger.info(f"[{job_id}] Creating job directory at {job_dir}")
         try:
@@ -102,7 +92,9 @@ def process_submission(self, job_id: str):
         requirements_txt = judge_service.run_extractor(job_id)
         logger.info(f"[{job_id}] Extractor passed. Requirements:\n{requirements_txt}")
 
-        _stream_update(stream_key, "processing", "Installing dependencies...", "30")
+        _stream_update(
+            stream_key, "processing", "Installing your dependencies...", "30"
+        )
 
         # ------------------------------------------------------------------
         # Phase B -- Builder (install deps with uv)
@@ -126,9 +118,35 @@ def process_submission(self, job_id: str):
                 "status": "accepted",
                 "size": verdict.get("size"),
                 "accuracy": verdict.get("accuracy"),
-                "duration": verdict.get("duration"),
+                "latency": verdict.get("latency"),
+                "final_score": verdict.get("final_score"),
             }
         ).eq("id", job_id).execute()
+
+        # update the submission count for the team
+        logger.info(f"[{job_id}] Updating team submission count.")
+        
+        team_id = (
+            db.table("submissions")
+            .select("team_id")
+            .eq("id", job_id)
+            .single()
+            .execute()
+            .data.get("team_id")
+        )
+
+        if not team_id:
+            logger.error(
+                f"[{job_id}] No team_id found for submission when updating count."
+            )
+            return {
+                "job_id": job_id,
+                "status": "error",
+                "message": "Team ID not found for submission.",
+            }
+
+        db.rpc("increment_submission_count", {"team_id": team_id}).execute()
+        logger.info(f"[{job_id}] Team submission count updated.")
 
         _stream_update(
             stream_key,
@@ -138,7 +156,8 @@ def process_submission(self, job_id: str):
             verdict="ACCEPTED",
             size=str(verdict.get("size", "")),
             accuracy=str(verdict.get("accuracy", "")),
-            duration=str(verdict.get("duration", "")),
+            latency=str(verdict.get("latency", "")),
+            final_score=str(verdict.get("final_score", "")),
         )
 
         logger.info(f"[{job_id}] Submission processed successfully.")
@@ -146,13 +165,6 @@ def process_submission(self, job_id: str):
 
     except JudgeContainerError as exc:
         logger.error(f"[{job_id}] Pipeline failed at {exc.phase}: {exc.message}")
-
-        # only expose traceback details to the user if the error is from "Runner"
-        user_message = (
-            exc.message
-            if exc.phase == "Runner"
-            else f"Submission processing failed at {exc.phase} stage."
-        )
 
         try:
             db.table("submissions").update({"status": "rejected"}).eq(
@@ -163,7 +175,7 @@ def process_submission(self, job_id: str):
                 f"[{job_id}] Failed to update DB status to 'rejected'.", exc_info=True
             )
 
-        _stream_update(stream_key, "rejected", user_message, "0")
+        _stream_update(stream_key, "rejected", "Submission processing failed.", "0")
         raise exc
 
     except Exception as exc:
@@ -189,7 +201,18 @@ def process_submission(self, job_id: str):
                 shutil.rmtree(job_dir)
                 logger.info(f"[{job_id}] Cleaned up job directory {job_dir}")
             except Exception as cleanup_exc:
-                logger.error(
-                    f"[{job_id}] Failed to clean up job directory: {cleanup_exc}"
-                )
+                try:
+                    if job_dir.exists():
+                        logger.error(
+                            f"[{job_id}] Failed to clean up job directory due to: {cleanup_exc}",
+                            exc_info=True,
+                        )
+                    else:
+                        logger.info(f"[{job_id}] Job directory already cleaned up.")
+                except Exception as check_exc:
+                    logger.error(
+                        f"[{job_id}] Failed to check job directory existence after cleanup failure: {check_exc}",
+                        exc_info=True,
+                    )
+
         redis_client.expire(stream_key, 3600)
