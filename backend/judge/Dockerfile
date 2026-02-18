@@ -20,4 +20,8 @@ RUN uv pip install --system --no-cache --index-strategy unsafe-best-match -r req
 
 COPY judge.py .
 
+# Run as non-root for defense-in-depth
+RUN useradd --no-create-home --shell /bin/false judgeuser
+USER judgeuser
+
 CMD ["python", "/app/judge.py"]

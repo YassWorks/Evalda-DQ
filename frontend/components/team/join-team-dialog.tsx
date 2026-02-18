@@ -81,6 +81,14 @@ export function JoinTeamDialog() {
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
+          <div className="rounded-md bg-blue-50 dark:bg-blue-950 border border-blue-200 dark:border-blue-800 p-3">
+            <p className="text-sm text-blue-900 dark:text-blue-100 font-medium">
+              ℹ️ Team Commitment
+            </p>
+            <p className="text-xs text-blue-800 dark:text-blue-200 mt-1">
+              Once you join, you cannot switch to another team during this competition.
+            </p>
+          </div>
           <div className="space-y-2">
             <Label htmlFor="join-code">Join Code</Label>
             <Input

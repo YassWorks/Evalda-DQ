@@ -2,7 +2,8 @@ import json
 import os
 from pathlib import Path
 
-from fastapi import Depends
+import docker
+from docker.errors import DockerException, ImageNotFound, NotFound
 
 from app.utils.logger import get_logger
 from app.src.settings.settings import settings
@@ -33,9 +34,103 @@ class JudgeService:
     Phase C -- Runner:    executes the judge script in a locked-down sandbox.
     """
 
-    def __init__(self, docker_service: DockerService):
-        self.docker = docker_service
-        self._container_user = f"{os.getuid()}:{os.getgid()}"
+    def __init__(self):
+        self._client: docker.DockerClient | None = None
+        self._job_networks: dict[str, str] = {}  # job_id -> network_name
+
+    @property
+    def client(self) -> docker.DockerClient:
+        if self._client is None:
+            self._client = docker.from_env()
+        return self._client
+
+    # ------------------------------------------------------------------
+    # Per-job network isolation
+    # ------------------------------------------------------------------
+
+    def _create_job_network(self, job_id: str) -> str:
+        """Create an isolated network for the Builder phase of this job."""
+        network_name = f"dqjudge-net-{job_id}"
+        try:
+            self.client.networks.create(
+                network_name,
+                driver="bridge",
+                internal=False,  # needs outbound for pip
+                labels={"dqjudge": "ephemeral", "job_id": job_id},
+            )
+            self._job_networks[job_id] = network_name
+            logger.debug(f"[{job_id}] Created isolated network '{network_name}'")
+            return network_name
+        except DockerException as exc:
+            logger.error(f"[{job_id}] Failed to create network: {exc}")
+            raise
+
+    def _remove_job_network(self, job_id: str):
+        """Remove the ephemeral network for this job."""
+        network_name = self._job_networks.pop(job_id, None)
+        if not network_name:
+            return
+        try:
+            net = self.client.networks.get(network_name)
+            net.remove()
+            logger.debug(f"[{job_id}] Removed network '{network_name}'")
+        except NotFound:
+            pass
+        except Exception as exc:
+            logger.warning(f"[{job_id}] Failed to remove network: {exc}")
+
+    # ------------------------------------------------------------------
+    # Image helpers
+    # ------------------------------------------------------------------
+
+    def _ensure_judge_image(self):
+        """Build the judge image if it doesn't already exist."""
+        image_name = settings.JUDGE_IMAGE_NAME
+        try:
+            self.client.images.get(image_name)
+        except ImageNotFound:
+            logger.info(f"Building judge image '{image_name}'...")
+            judge_dir = Path(__file__).resolve().parent.parent.parent.parent / "judge"
+            self.client.images.build(path=str(judge_dir), tag=image_name, rm=True)
+            logger.info(f"Judge image '{image_name}' built successfully.")
+        except DockerException as exc:
+            logger.error(f"Docker daemon unavailable: {exc}")
+            raise
+
+    def _ensure_extractor_image(self):
+        """Pull the extractor image if it doesn't already exist."""
+        image_name = settings.EXTRACTOR_IMAGE_NAME
+        try:
+            self.client.images.get(image_name)
+        except ImageNotFound:
+            logger.info(f"Pulling extractor image '{image_name}'...")
+            self.client.images.pull(image_name)
+            logger.info(f"Extractor image '{image_name}' pulled successfully.")
+        except DockerException as exc:
+            logger.error(f"Docker daemon unavailable: {exc}")
+            raise
+
+    # ------------------------------------------------------------------
+    # Volume mount helper
+    # ------------------------------------------------------------------
+
+    @staticmethod
+    def _get_volume_mount(read_only: bool = False) -> dict:
+        """
+        Returns the volume spec for mounting the shared tmpfs volume.
+        The container commands must be aware of the job_id subdirectory structure.
+        """
+        mode = "ro" if read_only else "rw"
+        return {
+            settings.JUDGING_VOLUME_NAME: {
+                "bind": settings.JUDGING_BASE_DIR_CONTAINER,
+                "mode": mode,
+            }
+        }
+
+    # ------------------------------------------------------------------
+    # Phase A -- Extractor
+    # ------------------------------------------------------------------
 
     def run_extractor(self, job_id: str) -> str:
         """
@@ -119,21 +214,26 @@ class JudgeService:
         )
 
         container = None
+        network_name = None
         try:
             self._ensure_judge_image()
 
-            volumes = self._get_volume_mount(job_id, read_only=False)
+            # Create an isolated ephemeral network for this build
+            network_name = self._create_job_network(job_id)
 
-            container = self.docker.run_container(
+            container = self.client.containers.run(
                 image=settings.JUDGE_IMAGE_NAME,
                 command=["bash", "-c", bash_script],
                 name=f"dqjudge-build-{job_id}",
-                volumes=volumes,
-                network_mode="bridge",
+                detach=True,
+                network=network_name,
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
                 tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
-                user=self._container_user,
+                cap_drop=["ALL"],
+                cap_add=["NET_RAW"],  # minimal cap needed for pip network access
+                security_opt=["no-new-privileges"],
+                user="65534:65534",  # nobody:nogroup -- no root in builder
             )
 
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
@@ -158,7 +258,12 @@ class JudgeService:
             logger.error(f"[{job_id}] Builder error: {exc}", exc_info=True)
             raise JudgeContainerError("Builder", f"Internal error: {exc}")
         finally:
-            self.docker.remove_container(container)
+            self._remove_container(container, job_id, "Builder")
+            self._remove_job_network(job_id)
+
+    # ------------------------------------------------------------------
+    # Phase C -- Runner
+    # ------------------------------------------------------------------
 
     def run_runner(self, job_id: str) -> dict:
         """
@@ -185,13 +290,18 @@ class JudgeService:
                 volumes=volumes,
                 working_dir=code_dir,
                 network_mode="none",
+                read_only=True,
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
+                pids_limit=128,
+                volumes=self._get_volume_mount(read_only=True),
                 tmpfs={"/tmp": "size=100M,noexec,nosuid,nodev"},
                 environment={
                     "PYTHONPATH": f"{libs_dir}:{code_dir}:$PYTHONPATH",
                 },
-                user=self._container_user,
+                cap_drop=["ALL"],
+                security_opt=["no-new-privileges"],
+                user="65534:65534",  # nobody:nogroup -- no root for user code execution
             )
 
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
