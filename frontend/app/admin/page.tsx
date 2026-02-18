@@ -2,7 +2,6 @@ import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 import { AdminUsersPanel } from "@/components/admin/admin-users-panel";
 import { AdminTeamsPanel } from "@/components/admin/admin-teams-panel";
-import { TeamSecurityMonitor } from "@/components/admin/team-security-monitor";
 import { AdminPageSkeleton } from "@/components/admin/admin-page-skeleton";
 import { Suspense } from "react";
 
@@ -32,12 +31,11 @@ async function AdminContent() {
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
         <p className="text-muted-foreground">
-          Manage users, teams, and monitor security across the platform
+          Manage users and teams across the platform
         </p>
       </div>
 
       <div className="flex flex-col gap-6">
-        <TeamSecurityMonitor />
         <AdminUsersPanel />
         <AdminTeamsPanel />
       </div>
