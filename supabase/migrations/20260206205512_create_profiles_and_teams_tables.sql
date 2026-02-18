@@ -19,6 +19,8 @@ DROP FUNCTION IF EXISTS public.protect_role_on_update ();
 
 DROP FUNCTION IF EXISTS public.enforce_default_role_on_insert ();
 
+DROP FUNCTION IF EXISTS public.enforce_single_team_creation ();
+
 DROP TYPE IF EXISTS public.user_role;
 
 -------------------------------
@@ -46,6 +48,7 @@ CREATE TABLE public.profiles (
     team_id UUID REFERENCES public.teams(id) ON DELETE SET NULL,
     email TEXT NOT NULL,
     role public.user_role NOT NULL DEFAULT 'user',
+    last_join_attempt TIMESTAMP WITH TIME ZONE, 
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
@@ -112,6 +115,34 @@ CREATE TRIGGER on_auth_user_created
     AFTER INSERT ON auth.users
     FOR EACH ROW
     EXECUTE PROCEDURE public.handle_new_user();
+
+--------------------------------------------------------------
+
+-- Enforce Single Team Creation Per User
+CREATE OR REPLACE FUNCTION public.enforce_single_team_creation()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public, pg_catalog
+AS $$
+BEGIN
+    -- Check if the creator already has a team where they are the creator
+    IF EXISTS (
+        SELECT 1 
+        FROM public.teams 
+        WHERE creator_id = NEW.creator_id
+    ) THEN
+        RAISE EXCEPTION 'Policy Violation: You have already created a team.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+-- Trigger for Single Team Creation
+CREATE TRIGGER enforce_single_team_creation
+    BEFORE INSERT ON public.teams
+    FOR EACH ROW
+    EXECUTE FUNCTION public.enforce_single_team_creation();
 
 --------------------------------------------------------------
 
@@ -201,7 +232,7 @@ CREATE TRIGGER enforce_default_role_on_insert
 
 --------------------------------------------------------------
 
--- Securely join a team using a code without exposing the whole table
+-- Securely join a team with Rate Limiting and Brute Force Protection
 CREATE OR REPLACE FUNCTION public.join_team(code TEXT)
 RETURNS VOID
 LANGUAGE plpgsql
@@ -211,7 +242,29 @@ AS $$
 DECLARE
     target_team_id UUID;
     member_count INTEGER;
+    _last_attempt TIMESTAMP WITH TIME ZONE;
+    _current_team_id UUID;
 BEGIN
+    -- 1. RATE LIMIT CHECK (Anti-Brute-Force)
+    -- Check when the user last tried to join
+    SELECT last_join_attempt, team_id INTO _last_attempt, _current_team_id 
+    FROM public.profiles 
+    WHERE id = auth.uid();
+
+    -- Check if they are already in a team (fail fast)
+    IF _current_team_id IS NOT NULL THEN
+        RAISE EXCEPTION 'You are already in a team.';
+    END IF;
+
+    -- If < 10 seconds since last attempt, block
+    IF _last_attempt IS NOT NULL AND (now() - _last_attempt) < interval '10 seconds' THEN
+        RAISE EXCEPTION 'Rate limit exceeded. Please wait 10 seconds before trying again.';
+    END IF;
+
+    -- Update the timestamp immediately (consumes the "token" for this attempt)
+    UPDATE public.profiles SET last_join_attempt = now() WHERE id = auth.uid();
+
+    -- 2. VALIDATE CODE
     -- Find the team ID by join code (runs with service privileges via SECURITY DEFINER)
     SELECT id INTO target_team_id FROM public.teams WHERE join_code = UPPER(code);
     
@@ -219,14 +272,14 @@ BEGIN
         RAISE EXCEPTION 'Invalid join code';
     END IF;
 
-    -- Check current member count
+    -- 3. CHECK CAPACITY
     SELECT COUNT(*) INTO member_count FROM public.profiles WHERE team_id = target_team_id;
 
     IF member_count >= 4 THEN
         RAISE EXCEPTION 'Team is full (maximum 4 members)';
     END IF;
 
-    -- Update the user's profile
+    -- 4. SUCCESS: Update the user's profile
     UPDATE public.profiles 
     SET team_id = target_team_id 
     WHERE id = auth.uid();
