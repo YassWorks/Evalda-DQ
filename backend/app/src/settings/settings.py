@@ -60,7 +60,9 @@ class Settings:
     JUDGING_BASE_DIR_CONTAINER = "/judging"
 
     # --- validation data settings ---
-    VALID_DATA_HOST_DIR: str = os.getenv("VALID_DATA_HOST_DIR")  # <-- value fed at runtime via compose.yml
+    VALID_DATA_HOST_DIR: str = os.getenv(
+        "VALID_DATA_HOST_DIR"
+    )  # <-- value fed at runtime via compose.yml
     VALID_DATA_RUNNER_DIR: str = "/data"
 
     # ---------------------------------------------------

@@ -140,17 +140,13 @@ class DockerService:
         """
         Extract a user-friendly error message from container logs.
         Searches for lines containing the specified prefix.
-        Falls back to the last non-empty line or default message.
         """
         for line in logs.strip().splitlines():
             if prefix in line:
                 return line.split(prefix, 1)[-1].strip()
-
-        lines = [l.strip() for l in logs.strip().splitlines() if l.strip()]
-        return lines[-1] if lines else default
+        return default
 
 
 def get_docker_service() -> DockerService:
     """Dependency provider for DockerService."""
     return DockerService()
-
