@@ -106,7 +106,7 @@ export function AdminTeamsPanel() {
 
       setTeams(teamsWithCounts);
       setTotalCount(count || 0);
-    } catch (error) {
+    } catch {
     } finally {
       setLoading(false);
     }
@@ -133,7 +133,7 @@ export function AdminTeamsPanel() {
             : team
         )
       );
-    } catch (error) {
+    } catch {
     }
   };
 

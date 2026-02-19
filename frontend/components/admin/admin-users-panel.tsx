@@ -92,7 +92,7 @@ export function AdminUsersPanel() {
 
       setUsers(usersWithTeamNames);
       setTotalCount(count || 0);
-    } catch (error) {
+    } catch {
     } finally {
       setLoading(false);
     }

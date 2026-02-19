@@ -1,5 +1,5 @@
 import { cn } from "@/lib/utils";
-import { FileIcon, FolderIcon, FolderOpenIcon } from "lucide-react";
+import { FileIcon, FolderOpenIcon } from "lucide-react";
 
 type TreeNode =
   | { type: "file"; name: string; comment?: string }

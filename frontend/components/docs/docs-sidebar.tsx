@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
@@ -27,9 +26,6 @@ function NavGroupSection({
   activeHash: string;
   onNavigate?: () => void;
 }) {
-  const isGroupActive = group.items.some(
-    (item) => item.href.split("#")[1] === activeHash,
-  );
   const [open, setOpen] = useState(true);
 
   return (

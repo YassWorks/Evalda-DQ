@@ -99,7 +99,7 @@ export default function FaqPage() {
         </div>
 
         <div className="rounded-lg border bg-muted/30 p-5 space-y-1">
-          <p className="text-sm font-medium">Don't see your question?</p>
+          <p className="text-sm font-medium">Don&apos;t see your question?</p>
           <p className="text-sm text-muted-foreground">
             Check the{" "}
             <a
