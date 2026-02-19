@@ -1,5 +1,6 @@
-from fastapi import Header, HTTPException, WebSocket
-from typing import Annotated
+import jwt
+from fastapi import Header, HTTPException, Request, WebSocket
+from typing import Annotated, Optional
 from app.src.db.client import SupabaseDbDep
 from app.utils.logger import get_logger
 from supabase import AsyncClient
@@ -8,6 +9,22 @@ logger = get_logger(__name__)
 
 
 AuthorizationHeader = Annotated[str | None, Header()]
+
+
+def try_extract_user_id(request: Request) -> Optional[str]:
+    """
+    Best-effort extraction of the user ID (sub) from the Authorization header.
+    Returns None silently when there is no valid header (public visitor).
+    """
+    authorization = request.headers.get("Authorization")
+    if not authorization:
+        return None
+    try:
+        token = authorization.split(" ")[1]
+        payload = jwt.decode(token, options={"verify_signature": False})
+        return payload.get("sub")
+    except Exception:
+        return None
 
 
 async def get_current_user(db: SupabaseDbDep, authorization: AuthorizationHeader):
