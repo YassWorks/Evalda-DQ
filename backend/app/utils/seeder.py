@@ -89,7 +89,7 @@ async def seed_admin(db: AsyncClient) -> None:
         logger.warning("ADMIN_EMAIL or ADMIN_PASSWORD not set — skipping admin seed.")
         return
 
-    # Check if admin profile already exists
+    # check if exists
     existing = await (
         db.table("profiles")
         .select("id")
@@ -99,10 +99,8 @@ async def seed_admin(db: AsyncClient) -> None:
     )
 
     if existing and existing.data:
-        logger.info(f"Admin user '{email}' already exists, skipping.")
         return
 
-    # Whitelist the admin email (team_id=NULL) so the trigger allows user creation
     existing_wl = await (
         db.table("team_whitelist")
         .select("email")
@@ -116,9 +114,7 @@ async def seed_admin(db: AsyncClient) -> None:
             .insert({"email": email.lower(), "team_id": None, "is_leader": False})
             .execute()
         )
-        logger.info(f"Added admin email '{email}' to whitelist.")
 
-    # Create auth user via admin API — trigger finds whitelist entry, creates profile
     res = await db.auth.admin.create_user(
         {
             "email": email,
@@ -128,9 +124,8 @@ async def seed_admin(db: AsyncClient) -> None:
     )
 
     user_id = res.user.id
-    logger.info(f"Created admin auth user '{email}' (id={user_id})")
-
-    # Promote to admin role (service_role is allowed by protect_role_on_update trigger)
+    
+    # promote
     await (
         db.table("profiles")
         .update({"role": "admin"})
