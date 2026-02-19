@@ -40,9 +40,9 @@ export function TeamMembersTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Email</TableHead>
-                <TableHead>Role</TableHead>
-                <TableHead>Joined</TableHead>
+                <TableHead className="w-[50%]">Email</TableHead>
+                <TableHead className="w-[25%]">Role</TableHead>
+                <TableHead className="w-[25%]">Joined</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

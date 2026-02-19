@@ -145,10 +145,10 @@ export function AdminUsersPanel() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Team</TableHead>
-                    <TableHead>Joined</TableHead>
+                    <TableHead className="w-[35%]">Email</TableHead>
+                    <TableHead className="w-[15%]">Role</TableHead>
+                    <TableHead className="w-[30%]">Team</TableHead>
+                    <TableHead className="w-[20%]">Joined</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
