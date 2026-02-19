@@ -35,7 +35,7 @@ export function TeamMembersTable({
         <CardTitle>Team Members</CardTitle>
         <CardDescription>All members currently on your team</CardDescription>
       </CardHeader>
-      <CardContent className="p-0">
+      <CardContent className="p-8">
         <div className="overflow-x-auto">
           <Table>
             <TableHeader>

@@ -141,7 +141,7 @@ export function AdminUsersPanel() {
           </div>
         ) : (
           <>
-            <div className="border rounded-lg overflow-hidden flex-1">
+            <div className="border rounded-lg overflow-hidden flex-1 p-5">
               <Table>
                 <TableHeader>
                   <TableRow>
