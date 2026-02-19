@@ -90,7 +90,7 @@ async function MobileAuthButtons() {
         <Button asChild size="sm" variant="outline" className="w-full justify-start">
           <Link href="/auth/login">Sign in</Link>
         </Button>
-        <Button asChild size="sm" className="w-full justify-start">
+        <Button asChild size="sm" className="w-full justify-start bg-evalda-teal hover:bg-evalda-teal/90 text-evalda-navy">
           <Link href="/auth/sign-up">Sign up</Link>
         </Button>
       </div>
@@ -125,7 +125,7 @@ async function DesktopAuthButtons() {
         <Button asChild size="sm" variant="outline">
           <Link href="/auth/login">Sign in</Link>
         </Button>
-        <Button asChild size="sm">
+        <Button asChild size="sm" className="bg-evalda-teal hover:bg-evalda-teal/90 text-evalda-navy">
           <Link href="/auth/sign-up">Sign up</Link>
         </Button>
       </>

@@ -14,6 +14,10 @@ export default {
       colors: {
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
+        evalda: {
+          teal: "hsl(var(--evalda-teal))",
+          navy: "hsl(var(--evalda-navy))",
+        },
         card: {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
