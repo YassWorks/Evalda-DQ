@@ -102,7 +102,23 @@ async def seed_admin(db: AsyncClient) -> None:
         logger.info(f"Admin user '{email}' already exists, skipping.")
         return
 
-    # Create auth user via admin API (service_role bypasses whitelist in trigger)
+    # Whitelist the admin email (team_id=NULL) so the trigger allows user creation
+    existing_wl = await (
+        db.table("team_whitelist")
+        .select("email")
+        .eq("email", email.lower())
+        .maybe_single()
+        .execute()
+    )
+    if not (existing_wl and existing_wl.data):
+        await (
+            db.table("team_whitelist")
+            .insert({"email": email.lower(), "team_id": None, "is_leader": False})
+            .execute()
+        )
+        logger.info(f"Added admin email '{email}' to whitelist.")
+
+    # Create auth user via admin API — trigger finds whitelist entry, creates profile
     res = await db.auth.admin.create_user(
         {
             "email": email,
