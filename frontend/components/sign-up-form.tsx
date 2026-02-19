@@ -47,9 +47,9 @@ export function SignUpForm({
         password,
       });
       if (error) {
-        if (error.message?.includes("whitelisted")) {
+        if (error.message?.includes("Database error saving new user")) {
           throw new Error(
-            "This email is not registered as a participant. Make sure you're using the email you submitted in the registration form."
+            "Email not found in participant list. Use the same email you registered with."
           );
         }
         throw error;
