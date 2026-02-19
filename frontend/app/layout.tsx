@@ -13,7 +13,7 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "DO-judge",
+  title: "Evalda",
   description: "The DataQuest Online Judge Platform",
 };
 
