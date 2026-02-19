@@ -11,54 +11,64 @@ import { cn } from "@/lib/utils";
 
 const FAQS = [
   {
-    question: "How do I create or join a team?",
+    question: "Where is my team? I don\u2019t see a way to create one.",
     answer:
-      "Navigate to the Team Dashboard from the navigation bar. If you don't have a team yet, you can create one by entering a team name, or join an existing one using a join code shared by a teammate.",
+      "Teams are pre-assigned based on the registration form you filled out before the hackathon. Just sign up on Evalda with the same email and you\u2019ll be placed in your team automatically. There\u2019s nothing to create or join.",
   },
   {
-    question: "What file format is required for submissions?",
+    question: "What exactly do I submit during Phase 1?",
     answer:
-      "Submissions must be a .zip archive under 50 MB containing a predictions.csv file. The CSV must have an id column and a label column that matches the test set IDs exactly. See the Docs page for full details.",
+      "A .zip archive (under 50 MB) containing exactly 3 files at the root: solution.py (with your preprocess, load_model, and predict functions), your trained model file named model.* (e.g. model.pkl, model.pt), and a requirements.txt (required even if empty). No nested folders.",
   },
   {
-    question: "Do rejected submissions count against my attempt limit?",
+    question: "Do rejected submissions count against my 20 attempts?",
     answer:
-      "No. Only accepted submissions consume an attempt. If your submission is rejected due to a format error or validation failure, your attempt count remains unchanged.",
+      "No. Only accepted submissions (ones that pass all checks and produce a score) consume an attempt. Rejections due to format errors, build failures, or runtime errors are free.",
   },
   {
-    question: "How is the final score calculated?",
+    question: "How is the score calculated?",
     answer:
-      "The score is a composite of prediction accuracy and inference latency. The exact weights are described on the Docs page. Your best accepted submission score is used on the leaderboard.",
+      "score = accuracy \u00d7 max(0.5, 1 \u2212 model_size_mb / 100) \u00d7 max(0.5, 1 \u2212 predict_duration_s / 10). Accuracy is the fraction of correct predictions. Size and latency penalties floor at 0.5, so they can\u2019t cut your score by more than half. Only your best accepted score appears on the leaderboard.",
   },
   {
-    question: "Can I view past submissions?",
+    question: "Can I add Python packages not in the base image?",
     answer:
-      "Yes. Your team's full submission history, including status, score, and timestamps, is available on the Team Dashboard under Submissions History.",
+      "Yes. List them in your requirements.txt and they\u2019ll be installed before your code runs. You can add new packages but you cannot change the versions of pre-installed ones (numpy, pandas, scikit-learn, torch, tensorflow, etc.). See the Docs for the full list.",
   },
   {
-    question: "Can I change my team after submitting?",
+    question: "Which function is timed for the latency metric?",
     answer:
-      "No. Once your team has made its first submission, team membership is locked. Make sure all members have joined before submitting.",
+      "Only predict() is timed. preprocess() and load_model() run before the clock starts, so heavy preprocessing or model loading won\u2019t affect your latency penalty.",
   },
   {
-    question: "What happens if I lose my team join code?",
+    question: "Why can\u2019t I see other team names on the leaderboard?",
     answer:
-      "The join code is always visible at the top of your Team Dashboard. Any team member can copy it from there. If you've left the team, a team leader will need to share it with you again.",
+      "The leaderboard is anonymous by design. You can only see your own team\u2019s name \u2014 everyone else appears as a rank and score only.",
   },
   {
-    question: "My submission is stuck on 'Processing'. What should I do?",
+    question: "What happens during the last 2 hours?",
     answer:
-      "If a submission stays in the Processing state for more than a few minutes, try refreshing the page. If the issue persists, contact the organizers with your submission ID, which is visible in Submissions History.",
+      "The leaderboard freezes. Scores are still recorded and your best submission still counts, but rankings won\u2019t update publicly until the competition ends. Keep submitting.",
   },
   {
-    question: "Can I use external datasets or pre-trained models?",
+    question: "What do I do in Phase 2?",
     answer:
-      "Yes, unless explicitly restricted by the organizers for a specific round. Public datasets and pre-trained models are generally permitted. Check the Rules page and any announcements for restrictions.",
+      "Build an inference API and a small web app around your trained model, then paste your GitHub repo link on the Team Dashboard. Phase 2 is reviewed manually. Bonus points for MLOps additions, caching, and polished UI/UX.",
   },
   {
-    question: "I submitted the wrong file. Can I retract it?",
+    question: "Can I view my team\u2019s past submissions?",
     answer:
-      "Submissions cannot be retracted once uploaded. If the file passes validation and is accepted, it will count against your attempt limit. Make sure you are submitting the correct archive before confirming.",
+      "Yes. Your full submission history with status, score breakdown (accuracy, size, latency, final score), and timestamps is on the Team Dashboard.",
+  },
+  {
+    question: "My submission is stuck on \u2018Processing\u2019. What should I do?",
+    answer:
+      "Wait a couple of minutes \u2014 dependency installation can take time. If it\u2019s been more than 5 minutes, check your Submissions History for an error. If the issue persists, contact the organizers with your submission ID.",
+  },
+  {
+    question: "I submitted the wrong file. Can I undo it?",
+    answer:
+      "Submissions can\u2019t be retracted. If it\u2019s accepted, it counts toward your 20 attempts (but only your best score matters). Double-check your archive before confirming.",
   },
 ];
 
