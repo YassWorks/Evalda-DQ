@@ -76,3 +76,8 @@ async def seed_teams(db: AsyncClient) -> None:
             )
 
     logger.info("Team seeding complete.")
+
+
+def seed_admin(db: AsyncClient) -> None:
+    """Seeding admin user with email from settings.ADMIN_EMAIL and password from settings.ADMIN_PASSWORD."""
+    ...

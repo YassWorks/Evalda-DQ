@@ -7,6 +7,9 @@ class Settings:
 
     SUPABASE_URL: str = os.getenv("SUPABASE_URL")
     SUPABASE_KEY: str = os.getenv("SUPABASE_KEY")
+    
+    ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL")
+    ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD")
 
     MAX_SUBMISSIONS_PER_TEAM: int = 20
     PREFIX: str = "~/app/.cache/dqjudge"

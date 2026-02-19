@@ -5,7 +5,7 @@ from supabase import acreate_client
 from app.src.routers import submissions, verdict
 from app.utils.logger import get_logger
 from app.utils.data import download_validation_data, download_team_data
-from app.utils.seeder import seed_teams
+from app.utils.seeder import seed_teams, seed_admin
 from app.src.settings.settings import settings
 import redis.asyncio as aioredis
 import asyncio
@@ -50,6 +50,11 @@ async def lifespan(app: FastAPI):
         logger.info("Seeding teams and whitelist...")
         await seed_teams(app.state.db)
         logger.info("Team seeding step complete.")
+        
+        # seed admin user
+        logger.info("Seeding admin user...")
+        await seed_admin(app.state.db)
+        logger.info("Admin user seeding step complete.")
 
         # register the rate limiter
         app.state.limiter = limiter
