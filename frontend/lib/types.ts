@@ -52,3 +52,18 @@ export interface PaginatedSubmissions {
   page: number;
   page_size: number;
 }
+
+// Leaderboard types
+export interface LeaderboardEntry {
+  rank: number;
+  best_score: number;
+  team_name: string | null;
+}
+
+export interface LeaderboardResponse {
+  competition_start: string | null;
+  competition_end: string | null;
+  blind_start: string | null;
+  is_blind: boolean;
+  leaderboard: LeaderboardEntry[];
+}

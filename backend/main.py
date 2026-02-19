@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from supabase import acreate_client
-from app.src.routers import submissions, verdict
+from app.src.routers import submissions, verdict, leaderboard
 from app.utils.logger import get_logger
 from app.utils.data import download_validation_data, download_team_data
 from app.utils.seeder import seed_teams, seed_admin
@@ -101,3 +101,4 @@ app.add_middleware(
 
 app.include_router(submissions.router)
 app.include_router(verdict.router)
+app.include_router(leaderboard.router)
