@@ -90,7 +90,9 @@ export function JoinTeamDialog() {
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               disabled={loading}
               className="uppercase"
+              maxLength={20}
             />
+            <p className="text-sm text-muted-foreground">{joinCode.length}/20</p>
             {error && (
               <p className="text-sm font-medium text-destructive mt-1">{error}</p>
             )}

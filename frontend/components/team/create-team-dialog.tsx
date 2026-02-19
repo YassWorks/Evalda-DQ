@@ -104,7 +104,9 @@ export function CreateTeamDialog() {
               value={teamName}
               onChange={(e) => setTeamName(e.target.value)}
               disabled={loading}
+              maxLength={20}
             />
+            <p className="text-sm text-muted-foreground">{teamName.length}/20</p>
           </div>
           <div className="space-y-2">
             <Label htmlFor="join-code">Join Code</Label>
@@ -115,7 +117,9 @@ export function CreateTeamDialog() {
               onChange={(e) => setJoinCode(e.target.value.toUpperCase())}
               disabled={loading}
               className="uppercase"
+              maxLength={20}
             />
+            <p className="text-sm text-muted-foreground">{joinCode.length}/20</p>
             {error && (
               <p className="text-sm font-medium text-destructive mt-1">{error}</p>
             )}

@@ -79,6 +79,7 @@ export function ForgotPasswordForm({
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    maxLength={100}
                   />
                 </div>
                 {error && <p className="text-sm text-red-500">{error}</p>}
