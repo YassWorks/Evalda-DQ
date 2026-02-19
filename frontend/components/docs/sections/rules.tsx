@@ -2,13 +2,13 @@ import { H2, DocsProse, DocsDivider } from "@/components/docs/blocks/headings";
 import { Callout } from "@/components/docs/blocks/callout";
 
 const RULES = [
-  "Teams are pre-assigned and have between 1 and 4 members.",
+  "Teams are exactly 4 members.",
   "Each participant belongs to exactly one team.",
   "All submissions must be the team\u2019s own original work.",
   "Sharing code, model files, or solutions between teams is strictly prohibited.",
-  "Probing the judge to reverse-engineer the hidden validation set is not allowed.",
+  "Probing the auto-judger to reverse-engineer the hidden validation set is not allowed.",
   "Any attempt to exploit or circumvent the submission system results in immediate disqualification.",
-  "Use of publicly available datasets and pre-trained models is permitted unless explicitly restricted by organizers.",
+  "Use of publicly available datasets and pre-trained models strictly prohibited.",
   "Each team has 20 accepted submission attempts. Use them wisely.",
 ];
 

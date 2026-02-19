@@ -5,25 +5,21 @@ import { CodeBlock, InlineCode } from "@/components/docs/blocks/code-block";
 const METRICS = [
   {
     metric: "Accuracy",
-    formula: "correct / total",
     description:
       "Fraction of predictions that exactly match the ground truth labels.",
   },
   {
     metric: "Size Penalty",
-    formula: "max(0.5, 1 − size_mb / 100)",
     description:
       "Penalizes large model files. A 0 MB model gets no penalty (1.0), a 50 MB model gets 0.5. Floors at 0.5.",
   },
   {
     metric: "Latency Penalty",
-    formula: "max(0.5, 1 − duration_s / 10)",
     description:
       "Penalizes slow predictions. 0s gets no penalty (1.0), 5s gets 0.5. Floors at 0.5. Only predict() is timed.",
   },
   {
     metric: "Final Score",
-    formula: "accuracy × size × latency",
     description:
       "Your leaderboard score. Higher is better. Only your best accepted submission counts.",
   },
@@ -61,7 +57,6 @@ where:
           <div key={m.metric} className="rounded-lg border bg-card p-4 space-y-1.5">
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold">{m.metric}</span>
-              <InlineCode>{m.formula}</InlineCode>
             </div>
             <p className="text-xs text-muted-foreground leading-relaxed">{m.description}</p>
           </div>

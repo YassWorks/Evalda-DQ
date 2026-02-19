@@ -44,7 +44,7 @@ export default function DocsPage() {
     <DocsShell toc={TOC}>
       {/* Page header */}
       <div className="mb-10 space-y-2 pb-8 border-b">
-        <Badge variant="secondary" className="text-xs">v1.0</Badge>
+        <Badge variant="secondary" className="text-xs">v1.2</Badge>
         <h1 className="text-3xl font-bold tracking-tight">Documentation</h1>
         <p className="text-muted-foreground text-base leading-relaxed max-w-2xl">
           Everything you need for the DataQuest hackathon — how to submit, how scoring works,
