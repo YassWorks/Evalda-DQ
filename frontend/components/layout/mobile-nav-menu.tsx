@@ -7,7 +7,7 @@ import Link from "next/link";
 
 const NAV_LINKS = [
   { href: "/docs", label: "Docs" },
-  { href: "/rules", label: "Rules" },
+  { href: "/leaderboard", label: "Leaderboard" },
   { href: "/faq", label: "FAQ" },
 ];
 

@@ -3,7 +3,6 @@ import Image from "next/image";
 
 const resourceLinks = [
   { label: "Docs", href: "/docs" },
-  { label: "Rules", href: "/rules" },
   { label: "FAQ", href: "/faq" },
   { label: "Leaderboard", href: "/leaderboard" },
 ];
@@ -83,8 +82,8 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="border-t pt-5">
-          <p className="text-xs text-muted-foreground">
+        <div className="border-t pt-5 flex justify-center">
+          <p className="text-xs text-muted-foreground text-center">
             © 2026 Evalda. All rights reserved.
           </p>
         </div>

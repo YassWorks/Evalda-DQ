@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 
 const NAV_LINKS = [
   { href: "/docs", label: "Docs" },
-  { href: "/rules", label: "Rules" },
+  { href: "/leaderboard", label: "Leaderboard" },
   { href: "/faq", label: "FAQ" },
 ];
 
