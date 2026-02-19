@@ -38,7 +38,7 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
         currentUserId={currentUserId}
         creatorId={team.creator_id}
       />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 min-w-0">
         <TeamRepoLink
           teamId={team.id}
           currentRepoLink={team.github_repo_link}

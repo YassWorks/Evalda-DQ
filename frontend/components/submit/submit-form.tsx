@@ -188,11 +188,11 @@ export function SubmitForm() {
 
   return (
     <div className="w-full max-w-3xl space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
         <div className="flex-1">
           <h1 className="text-2xl font-bold">Submit Solution</h1>
           <div className="flex items-center gap-1.5 mt-1">
-            <p className="text-sm text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Upload your solution as a .zip file (max 50 MB)
             </p>
             <Tooltip>
@@ -217,11 +217,12 @@ export function SubmitForm() {
             />
           )}
         </div>
-        <div className="flex flex-col gap-2">
+        <div className="flex sm:flex-col gap-2 shrink-0">
           <Button
             onClick={handleSubmit}
             disabled={!file || isProcessing || (attemptsData?.remaining ?? 1) === 0}
             size="sm"
+            className="flex-1 sm:flex-none"
           >
             {submission.isPending ? (
               <>
@@ -237,7 +238,7 @@ export function SubmitForm() {
               "Submit"
             )}
           </Button>
-          <Button asChild variant="outline" size="sm">
+          <Button asChild variant="outline" size="sm" className="flex-1 sm:flex-none">
             <Link href="/team">View all submissions</Link>
           </Button>
         </div>

@@ -12,7 +12,7 @@ export function TeamStats({
   membersCount,
 }: TeamStatsProps) {
   return (
-    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
       <Card className="flex items-center px-4 py-3">
         <div className="flex items-baseline gap-2">
           <span className="text-sm font-medium text-muted-foreground whitespace-nowrap">
