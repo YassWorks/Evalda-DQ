@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/lib/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { HexagonBackground } from "@/components/layout/hexagon-background";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -12,8 +13,8 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "DO-judge",
-  description: "The DataQuest Online Judge Platform",
+  title: "Evalda",
+  description: "The Data Science & AI Judging Platform — compete, evaluate, and grow.",
 };
 
 const geistSans = Geist({
@@ -28,14 +29,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className="dark">
       <body className={`${geistSans.className} antialiased`}>
         <ThemeProvider
           attribute="class"
-          defaultTheme="system"
-          enableSystem
+          defaultTheme="dark"
+          enableSystem={false}
           disableTransitionOnChange
         >
+          {/* Animated hexagonal background — rendered on every page */}
+          <HexagonBackground />
+
           <QueryProvider>
             <TooltipProvider delayDuration={200}>
               {children}

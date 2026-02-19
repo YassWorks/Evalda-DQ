@@ -3,7 +3,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 
 export function AuthPageSkeleton() {
   return (
-    <Card className="w-full">
+    <Card className="w-full glass-card border-0">
       <CardHeader className="space-y-1">
         <Skeleton className="h-8 w-3/4" />
         <Skeleton className="h-4 w-full" />
