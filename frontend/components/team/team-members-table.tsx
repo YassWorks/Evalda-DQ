@@ -1,8 +1,6 @@
 "use client";
 
-import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -18,14 +16,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createClient } from "@/lib/supabase/client";
-import { toast } from "sonner";
 import type { TeamMember } from "@/lib/types";
 
 interface TeamMembersTableProps {
   members: TeamMember[];
   currentUserId: string;
-  creatorId: string;
+  creatorId: string | null;
 }
 
 export function TeamMembersTable({
@@ -33,28 +29,6 @@ export function TeamMembersTable({
   currentUserId,
   creatorId,
 }: TeamMembersTableProps) {
-  const [isKicking, setIsKicking] = useState<string | null>(null);
-  const supabase = createClient();
-
-  const handleKickMember = async (memberId: string) => {
-    setIsKicking(memberId);
-    try {
-      const { error } = await supabase.rpc("kick_member", {
-        member_id: memberId,
-      });
-
-      if (error) throw error;
-
-      toast.success("Member kicked successfully");
-      window.location.reload();
-    } catch {
-      toast.error("Failed to kick member");
-    } finally {
-      setIsKicking(null);
-    }
-  };
-
-  const isCurrentUserLeader = currentUserId === creatorId;
   return (
     <Card>
       <CardHeader>
@@ -63,56 +37,39 @@ export function TeamMembersTable({
       </CardHeader>
       <CardContent className="p-0">
         <div className="overflow-x-auto">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Email</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Joined</TableHead>
-              {isCurrentUserLeader && <TableHead>Actions</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {members.map((member) => (
-              <TableRow key={member.id}>
-                <TableCell className="font-medium">
-                  {member.email}
-                  {member.id === currentUserId && (
-                    <Badge variant="secondary" className="ml-2">
-                      You
-                    </Badge>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {member.id === creatorId ? (
-                    <Badge>Leader</Badge>
-                  ) : (
-                    <Badge variant="outline">Member</Badge>
-                  )}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {new Date(member.created_at).toLocaleDateString()}
-                </TableCell>
-                {isCurrentUserLeader && (
-                  <TableCell>
-                    {member.id === currentUserId ? (
-                      <span className="text-muted-foreground">-</span>
-                    ) : (
-                      <Button
-                        size="sm"
-                        className="h-7 px-2 text-xs"
-                        onClick={() => handleKickMember(member.id)}
-                        disabled={isKicking === member.id}
-                      >
-                        {isKicking === member.id ? "Kicking..." : "Kick"}
-                      </Button>
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Email</TableHead>
+                <TableHead>Role</TableHead>
+                <TableHead>Joined</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {members.map((member) => (
+                <TableRow key={member.id}>
+                  <TableCell className="font-medium">
+                    {member.email}
+                    {member.id === currentUserId && (
+                      <Badge variant="secondary" className="ml-2">
+                        You
+                      </Badge>
                     )}
                   </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+                  <TableCell>
+                    {member.id === creatorId ? (
+                      <Badge>Leader</Badge>
+                    ) : (
+                      <Badge variant="outline">Member</Badge>
+                    )}
+                  </TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {new Date(member.created_at).toLocaleDateString()}
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
         </div>
       </CardContent>
     </Card>

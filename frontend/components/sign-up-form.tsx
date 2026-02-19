@@ -45,11 +45,15 @@ export function SignUpForm({
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
       });
-      if (error) throw error;
+      if (error) {
+        if (error.message?.includes("whitelisted")) {
+          throw new Error(
+            "This email is not registered as a participant. Make sure you're using the email you submitted in the registration form."
+          );
+        }
+        throw error;
+      }
       router.push("/auth/sign-up-success");
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred");

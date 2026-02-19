@@ -1,0 +1,12 @@
+[
+  {
+    "name": "Team Alpha",
+    "leader_email": "leader@school.dz",
+    "members": ["member2@gmail.com", "member3@gmail.com"]
+  },
+  {
+    "name": "Solo Wolf",
+    "leader_email": "solo@gmail.com",
+    "members": []
+  }
+]

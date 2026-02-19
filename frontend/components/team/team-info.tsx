@@ -1,7 +1,6 @@
 "use client";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { TeamJoinCodeBadge } from "@/components/team/team-join-code-badge";
 import { TeamHeader } from "@/components/team/team-header";
 import { TeamStats } from "@/components/team/team-stats";
 import { TeamMembersTable } from "@/components/team/team-members-table";
@@ -26,7 +25,6 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
 
   return (
     <div className="space-y-6 relative">
-      <TeamJoinCodeBadge joinCode={team.join_code} />
       <TeamHeader teamName={team.name} />
       <TeamStats
         submissionsCount={team.submissions_count}

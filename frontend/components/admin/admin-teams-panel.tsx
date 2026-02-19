@@ -174,7 +174,7 @@ export function AdminTeamsPanel() {
       <CardContent className="flex-1 flex flex-col">
         {loading ? (
           <AdminTableSkeleton
-            headers={["", "Team Name", "Join Code", "Score", "Submissions", "Members"]}
+            headers={["", "Team Name", "Score", "Submissions", "Members"]}
             columns={[
               { width: "w-8" },
               { width: "w-40" },
@@ -196,7 +196,6 @@ export function AdminTeamsPanel() {
                   <TableRow>
                     <TableHead className="w-[50px]"></TableHead>
                     <TableHead>Team Name</TableHead>
-                    <TableHead>Join Code</TableHead>
                     <TableHead>Score</TableHead>
                     <TableHead>Submissions</TableHead>
                     <TableHead>Members</TableHead>
@@ -231,9 +230,6 @@ export function AdminTeamsPanel() {
                           <TableCell className="font-medium">
                             {team.name}
                           </TableCell>
-                          <TableCell>
-                            <Badge variant="outline">{team.join_code}</Badge>
-                          </TableCell>
                           <TableCell>{team.best_score.toFixed(2)}</TableCell>
                           <TableCell>{team.submissions_count}</TableCell>
                           <TableCell>
@@ -243,7 +239,7 @@ export function AdminTeamsPanel() {
                           </TableCell>
                         </TableRow>
                         <TableRow>
-                          <TableCell colSpan={6} className="p-0 border-0">
+                          <TableCell colSpan={5} className="p-0 border-0">
                             <CollapsibleContent asChild>
                               <div className="bg-muted/20 p-4 border-t">
                                 {!team.membersLoaded ? (
