@@ -20,30 +20,29 @@ export function QuickStartSection() {
                 <a href="/auth/sign-up" className="text-foreground underline underline-offset-4">
                   sign-up page
                 </a>{" "}
-                and register with your institutional email. Check your inbox for a confirmation
-                link and click it to activate your account.
+                and register with the email you used in the form earlier this week.
               </>
             ),
           },
           {
-            title: "Create or join a team",
+            title: "Verify your team",
             children: (
               <>
                 Navigate to the{" "}
                 <a href="/team" className="text-foreground underline underline-offset-4">
                   Team Dashboard
                 </a>
-                . Either create a new team by entering a name, or ask a teammate for their join
-                code and use <strong>Join a Team</strong>.
+                . Verify you are actually in your team and that your teammates have joined. 
+                If you have any issues, reach out to the organizers immediately.
               </>
             ),
           },
           {
-            title: "Prepare your predictions",
+            title: "Prepare your solution",
             children: (
               <>
-                Train your model on the provided dataset. Generate predictions for the test set
-                and write them to <InlineCode>predictions.csv</InlineCode> following the{" "}
+                Train your model on the provided dataset. Package your <InlineCode>model.*</InlineCode> file, 
+                your <InlineCode>solution.py</InlineCode> file and <InlineCode>requirements.txt</InlineCode> following the{" "}
                 <a href="#file-format" className="text-foreground underline underline-offset-4">
                   file format requirements
                 </a>

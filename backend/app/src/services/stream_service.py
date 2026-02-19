@@ -1,4 +1,4 @@
-from fastapi import WebSocketDisconnect
+from fastapi import WebSocketDisconnect, WebSocket
 import redis.asyncio as aioredis
 from app.utils.logger import get_logger
 from app.src.db.client import SupabaseDbDepWs, RedisDepWs
