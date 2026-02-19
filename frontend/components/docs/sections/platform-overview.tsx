@@ -4,24 +4,24 @@ const AREAS = [
   {
     title: "Submit",
     href: "/submit",
-    description: "Upload your ZIP archive and monitor evaluation progress in real time.",
+    description: "Upload your .zip submission and watch the evaluation progress live.",
   },
   {
     title: "Team",
     href: "/team",
     description:
-      "Manage team membership, view your join code, update your GitHub repo link.",
+      "See your team, members, submission history, and submit your Phase 2 repo link.",
   },
   {
     title: "Leaderboard",
     href: "/leaderboard",
     description:
-      "See how your team ranks against others. Updates after every accepted submission.",
+      "Anonymous rankings updated after every accepted submission. Your team name is only visible to you.",
   },
   {
     title: "Docs",
     href: "/docs",
-    description: "You are here. Complete platform reference and competition guidelines.",
+    description: "You are here. Everything you need to know about the competition.",
   },
 ];
 
@@ -30,7 +30,7 @@ export function PlatformOverviewSection() {
     <>
       <H2 id="platform-overview">Platform Overview</H2>
       <DocsProse>
-        Evalda consists of four main areas accessible from the navigation bar.
+        Evalda has four main areas, all accessible from the navigation bar.
       </DocsProse>
 
       <div className="grid sm:grid-cols-2 gap-3 my-5">

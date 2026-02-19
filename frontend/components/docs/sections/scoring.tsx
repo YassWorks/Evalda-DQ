@@ -1,4 +1,4 @@
-import { H2, DocsProse, DocsDivider } from "@/components/docs/blocks/headings";
+import { H2, H3, DocsProse, DocsDivider } from "@/components/docs/blocks/headings";
 import { Callout } from "@/components/docs/blocks/callout";
 import { CodeBlock, InlineCode } from "@/components/docs/blocks/code-block";
 
@@ -7,23 +7,25 @@ const METRICS = [
     metric: "Accuracy",
     formula: "correct / total",
     description:
-      "Fraction of test samples where your predicted label matches the ground truth.",
+      "Fraction of predictions that exactly match the ground truth labels.",
   },
   {
-    metric: "Score",
-    formula: "weighted composite",
+    metric: "Size Penalty",
+    formula: "max(0.5, 1 − size_mb / 100)",
     description:
-      "Final leaderboard score combining accuracy and size penalty as described above.",
+      "Penalizes large model files. A 0 MB model gets no penalty (1.0), a 50 MB model gets 0.5. Floors at 0.5.",
   },
   {
-    metric: "Size",
-    formula: "archive bytes (MB)",
-    description: "Total size of the submitted .zip archive. Smaller is generally better.",
+    metric: "Latency Penalty",
+    formula: "max(0.5, 1 − duration_s / 10)",
+    description:
+      "Penalizes slow predictions. 0s gets no penalty (1.0), 5s gets 0.5. Floors at 0.5. Only predict() is timed.",
   },
   {
-    metric: "Latency",
-    formula: "ms (final round only)",
-    description: "Inference latency measured during final evaluation, if applicable.",
+    metric: "Final Score",
+    formula: "accuracy × size × latency",
+    description:
+      "Your leaderboard score. Higher is better. Only your best accepted submission counts.",
   },
 ];
 
@@ -32,28 +34,27 @@ export function ScoringSection() {
     <>
       <H2 id="scoring-system">Scoring System</H2>
       <DocsProse>
-        Each accepted submission receives a composite score computed from two components: the
-        accuracy of your predictions and the size of your submission archive, used as a proxy for
-        model complexity.
+        Your final score is a composite of three factors: prediction accuracy,
+        model file size, and inference latency.
       </DocsProse>
 
       <CodeBlock
         language="formula"
-        code={`score = (accuracy_weight × accuracy) − (size_penalty × size_mb)`}
+        code={`score = accuracy × size_penalty × duration_penalty
+
+where:
+  accuracy         = correct_predictions / total_predictions
+  size_penalty     = max(0.5, 1 − model_size_mb / 100)
+  duration_penalty = max(0.5, 1 − predict_duration_seconds / 10)`}
       />
 
       <DocsProse>
-        The exact weights and penalties are announced at the start of each competition round. Your
-        best accepted submission score appears on the leaderboard — intermediate submissions never
-        overwrite a higher score.
+        Both penalties floor at <InlineCode>0.5</InlineCode>, so even a huge or slow
+        model can’t lose more than half its accuracy score. That said, a smaller
+        and faster model <em>will</em> rank higher at equal accuracy.
       </DocsProse>
 
-      <Callout variant="info">
-        During the final evaluation round, live inference latency may also be measured. Watch for
-        announcements from organizers about changes to the scoring formula.
-      </Callout>
-
-      <H2 id="metrics-explained">Metrics Explained</H2>
+      <H3 id="metrics-explained">Metrics Breakdown</H3>
 
       <div className="grid sm:grid-cols-2 gap-4 my-5">
         {METRICS.map((m) => (
@@ -66,6 +67,11 @@ export function ScoringSection() {
           </div>
         ))}
       </div>
+
+      <Callout variant="tip" title="Optimize all three">
+        Don’t just chase accuracy. A lightweight, fast model with slightly lower
+        accuracy can outscore a bloated one. Balance all three metrics.
+      </Callout>
 
       <DocsDivider />
     </>

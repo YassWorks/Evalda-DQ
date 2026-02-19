@@ -1,25 +1,26 @@
-import { H2, DocsProse, DocsDivider } from "@/components/docs/blocks/headings";
+import { H2, H3, DocsProse, DocsDivider } from "@/components/docs/blocks/headings";
+import { Callout } from "@/components/docs/blocks/callout";
 
 const ROWS = [
   {
-    label: "Accepted submission",
+    label: "Accepted",
     consumed: true,
-    description: "Passes all validation checks and receives a score.",
+    description: "Passes all checks, code executes successfully, and a score is returned.",
   },
   {
-    label: "Rejected — format error",
+    label: "Rejected — security check",
     consumed: false,
-    description: "Invalid CSV structure, wrong columns, mismatched row count.",
+    description: "Invalid .zip, wrong file structure, missing required files, or exceeds size limit.",
   },
   {
-    label: "Rejected — file error",
+    label: "Rejected — build failure",
     consumed: false,
-    description: "Archive is corrupt, too large, or not a .zip file.",
+    description: "Dependencies from requirements.txt failed to install.",
   },
   {
-    label: "Processing timeout",
+    label: "Rejected — runtime error",
     consumed: false,
-    description: "Judge timed out. Contact organizers with your submission ID.",
+    description: "Your code threw an exception or timed out during execution.",
   },
 ];
 
@@ -28,9 +29,9 @@ export function SubmissionLimitsSection() {
     <>
       <H2 id="submission-limits">Submission Limits</H2>
       <DocsProse>
-        Each team is allocated a fixed number of submission attempts for the duration of the
-        competition. The current allocation is visible on the Submit page next to the upload
-        button.
+        Each team has <strong>20 submission attempts</strong> for the entire competition.
+        Only <strong>accepted</strong> submissions count toward this limit — rejected
+        ones are free.
       </DocsProse>
 
       <div className="rounded-lg border divide-y my-5 text-sm overflow-hidden">
@@ -52,6 +53,24 @@ export function SubmissionLimitsSection() {
           </div>
         ))}
       </div>
+
+      <DocsProse>
+        Your remaining attempts are always visible on the{" "}
+        <a href="/submit" className="text-foreground underline underline-offset-4">Submit page</a>.
+      </DocsProse>
+
+      <H3 id="leaderboard">Leaderboard</H3>
+      <DocsProse>
+        The leaderboard is <strong>anonymous by design</strong> — team names are hidden from
+        everyone. You can only see your own team’s name on the board. Only your best
+        accepted score is shown.
+      </DocsProse>
+
+      <Callout variant="warning" title="Blind window">
+        During the final 2 hours of the competition, the leaderboard freezes.
+        Scores are still recorded but rankings won’t update until the competition ends.
+        Keep submitting — your best score still counts.
+      </Callout>
 
       <DocsDivider />
     </>

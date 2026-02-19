@@ -1,91 +1,97 @@
-import { H2, DocsProse } from "@/components/docs/blocks/headings";
-import { PropertyTable } from "@/components/docs/blocks/property-table";
+import { H2, H3, DocsProse } from "@/components/docs/blocks/headings";
 import { Callout } from "@/components/docs/blocks/callout";
+import { InlineCode } from "@/components/docs/blocks/code-block";
+
+const MODEL_EXTENSIONS = [
+  { ext: ".pkl", framework: "scikit-learn / joblib" },
+  { ext: ".joblib", framework: "joblib" },
+  { ext: ".pt / .pth", framework: "PyTorch" },
+  { ext: ".h5", framework: "Keras / TensorFlow" },
+  { ext: ".pb", framework: "TensorFlow SavedModel" },
+  { ext: ".keras", framework: "Keras 3" },
+  { ext: ".tflite", framework: "TensorFlow Lite" },
+  { ext: ".onnx", framework: "ONNX" },
+  { ext: ".safetensors", framework: "Hugging Face safetensors" },
+  { ext: ".bin", framework: "Generic binary" },
+];
+
+const CONSTRAINTS = [
+  { label: "Max upload size", value: "50 MB" },
+  { label: "Accepted format", value: ".zip only" },
+  { label: "Archive structure", value: "Flat (no nested folders)" },
+  { label: "Required files", value: "solution.py, model.*, requirements.txt" },
+  { label: "Model files", value: "Exactly 1, named model.*" },
+  { label: "Python version", value: "3.10" },
+  { label: "Execution timeout", value: "120 seconds" },
+  { label: "Memory limit", value: "1 GB" },
+  { label: "Network access", value: "None (sandboxed)" },
+];
 
 export function ReferenceSection() {
   return (
     <>
-      <H2 id="predictions-csv-schema">predictions.csv Schema</H2>
-      <DocsProse>Full field specification for the prediction output file.</DocsProse>
-
-      <PropertyTable
-        fields={[
-          {
-            name: "id",
-            type: "integer",
-            required: "required",
-            description:
-              "Test sample identifier. Must match the IDs in the provided test set exactly.",
-          },
-          {
-            name: "label",
-            type: "integer | float",
-            required: "required",
-            description:
-              "Your model's predicted output for the corresponding test sample.",
-          },
-        ]}
-      />
-
-      <H2 id="error-codes">Error Codes</H2>
+      <H2 id="allowed-model-formats">Allowed Model Formats</H2>
       <DocsProse>
-        When a submission is rejected, the verdict message contains one of the following codes to
-        help you diagnose the issue quickly.
+        Your model file must be named <InlineCode>model.&lt;ext&gt;</InlineCode> using
+        one of the following extensions:
       </DocsProse>
 
-      <PropertyTable
-        fields={[
-          {
-            name: "E001",
-            type: "format",
-            description: "Archive is not a valid .zip file or is corrupted.",
-          },
-          {
-            name: "E002",
-            type: "format",
-            description: "predictions.csv not found at the root of the archive.",
-          },
-          {
-            name: "E003",
-            type: "format",
-            description:
-              "predictions.csv is missing the required id or label columns.",
-          },
-          {
-            name: "E004",
-            type: "validation",
-            description:
-              "Row count in predictions.csv does not match the test set.",
-          },
-          {
-            name: "E005",
-            type: "validation",
-            description:
-              "One or more id values do not match the test set.",
-          },
-          {
-            name: "E006",
-            type: "validation",
-            description: "label column contains non-numeric or NaN values.",
-          },
-          {
-            name: "E007",
-            type: "limit",
-            description: "Archive exceeds the 50 MB size limit.",
-          },
-          {
-            name: "E500",
-            type: "internal",
-            description:
-              "Internal judge error. Contact organizers with your submission ID.",
-          },
-        ]}
-      />
+      <div className="my-5 rounded-lg border overflow-hidden text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-muted/60">
+              <tr>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Extension
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Framework
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {MODEL_EXTENSIONS.map((m) => (
+                <tr key={m.ext} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-2 font-mono text-xs font-medium">{m.ext}</td>
+                  <td className="px-4 py-2 text-xs text-muted-foreground">{m.framework}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <H2 id="submission-constraints">Submission Constraints</H2>
+
+      <div className="my-5 rounded-lg border overflow-hidden text-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full">
+            <thead className="bg-muted/60">
+              <tr>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Constraint
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-semibold text-muted-foreground uppercase tracking-wide">
+                  Value
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {CONSTRAINTS.map((c) => (
+                <tr key={c.label} className="hover:bg-muted/30 transition-colors">
+                  <td className="px-4 py-2 text-xs font-medium">{c.label}</td>
+                  <td className="px-4 py-2 font-mono text-xs text-muted-foreground">{c.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
 
       <Callout variant="info" title="Need help?">
-        If a submission is stuck in &quot;Processing&quot; for more than a few minutes, check the
-        Submissions History on your Team Dashboard for an error code, then reach out to the
-        organizers.
+        If a submission is stuck in &quot;Processing&quot; for too long, check the
+        Submissions History on your Team Dashboard for details. If the issue persists,
+        reach out to the organizers with your submission ID.
       </Callout>
     </>
   );

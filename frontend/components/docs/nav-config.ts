@@ -1,7 +1,8 @@
 export interface NavItem {
+  id: string;
   title: string;
   href: string;
-  badge?: "new" | "updated";
+  badge?: string;
 }
 
 export interface NavGroup {
@@ -13,46 +14,47 @@ export const docsNav: NavGroup[] = [
   {
     label: "Getting Started",
     items: [
-      { title: "Introduction", href: "/docs#introduction" },
-      { title: "Quick Start", href: "/docs#quick-start" },
-      { title: "Platform Overview", href: "/docs#platform-overview" },
+      { id: "introduction", title: "Introduction", href: "/docs#introduction" },
+      { id: "quick-start", title: "Quick Start", href: "/docs#quick-start" },
+      { id: "platform-overview", title: "Platform Overview", href: "/docs#platform-overview" },
     ],
   },
   {
-    label: "Submissions",
+    label: "Phase 1: Model",
     items: [
-      { title: "Preparing Your Solution", href: "/docs#preparing-your-solution" },
-      { title: "File Format", href: "/docs#file-format" },
-      { title: "Submission Limits", href: "/docs#submission-limits" },
+      { id: "the-dataset", title: "The Dataset", href: "/docs#the-dataset" },
+      { id: "solution-template", title: "solution.py Template", href: "/docs#solution-template" },
+      { id: "the-environment", title: "The Environment", href: "/docs#the-environment" },
+      { id: "submission-format", title: "Packaging", href: "/docs#submission-format" },
     ],
   },
   {
-    label: "Scoring",
+    label: "Scoring & Limits",
     items: [
-      { title: "Scoring System", href: "/docs#scoring-system" },
-      { title: "Metrics Explained", href: "/docs#metrics-explained" },
+      { id: "scoring-system", title: "Scoring System", href: "/docs#scoring-system" },
+      { id: "submission-limits", title: "Submission Limits", href: "/docs#submission-limits" },
+      { id: "leaderboard", title: "Leaderboard", href: "/docs#leaderboard" },
     ],
   },
   {
-    label: "Team Management",
+    label: "Phase 2: Application",
     items: [
-      { title: "Creating a Team", href: "/docs#creating-a-team" },
-      { title: "Joining a Team", href: "/docs#joining-a-team" },
-      { title: "Managing Members", href: "/docs#managing-members" },
+      { id: "phase-2", title: "Build Your App", href: "/docs#phase-2" },
     ],
   },
   {
-    label: "Rules & Integrity",
+    label: "Teams & Rules",
     items: [
-      { title: "Competition Rules", href: "/docs#competition-rules" },
-      { title: "Academic Integrity", href: "/docs#academic-integrity" },
+      { id: "your-team", title: "Your Team", href: "/docs#your-team" },
+      { id: "competition-rules", title: "Competition Rules", href: "/docs#competition-rules" },
+      { id: "academic-integrity", title: "Academic Integrity", href: "/docs#academic-integrity" },
     ],
   },
   {
     label: "Reference",
     items: [
-      { title: "predictions.csv Schema", href: "/docs#predictions-csv-schema" },
-      { title: "Error Codes", href: "/docs#error-codes" },
+      { id: "allowed-model-formats", title: "Model Formats", href: "/docs#allowed-model-formats" },
+      { id: "submission-constraints", title: "Constraints", href: "/docs#submission-constraints" },
     ],
   },
 ];

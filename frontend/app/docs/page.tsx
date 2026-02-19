@@ -19,23 +19,24 @@ export const metadata = {
 const TOC: TocItem[] = [
   { id: "introduction", text: "Introduction", level: 2 },
   { id: "what-is-evalda", text: "What is Evalda?", level: 3 },
-  { id: "how-it-works", text: "How it works", level: 3 },
+  { id: "competition-format", text: "Competition Format", level: 3 },
   { id: "quick-start", text: "Quick Start", level: 2 },
   { id: "platform-overview", text: "Platform Overview", level: 2 },
-  { id: "preparing-your-solution", text: "Preparing Your Solution", level: 2 },
-  { id: "file-format", text: "File Format", level: 2 },
-  { id: "predictions-csv-format", text: "predictions.csv format", level: 3 },
-  { id: "archive-structure", text: "Archive structure", level: 3 },
-  { id: "submission-limits", text: "Submission Limits", level: 2 },
+  { id: "phase-1", text: "Phase 1: Build Your Model", level: 2 },
+  { id: "the-dataset", text: "The Dataset", level: 3 },
+  { id: "solution-template", text: "The solution.py Template", level: 3 },
+  { id: "the-environment", text: "The Environment", level: 3 },
+  { id: "submission-format", text: "Packaging Your Submission", level: 3 },
   { id: "scoring-system", text: "Scoring System", level: 2 },
-  { id: "metrics-explained", text: "Metrics Explained", level: 2 },
-  { id: "creating-a-team", text: "Creating a Team", level: 2 },
-  { id: "joining-a-team", text: "Joining a Team", level: 2 },
-  { id: "managing-members", text: "Managing Members", level: 2 },
+  { id: "metrics-explained", text: "Metrics Breakdown", level: 3 },
+  { id: "submission-limits", text: "Submission Limits", level: 2 },
+  { id: "leaderboard", text: "Leaderboard", level: 3 },
+  { id: "phase-2", text: "Phase 2: Build Your App", level: 2 },
+  { id: "your-team", text: "Your Team", level: 2 },
   { id: "competition-rules", text: "Competition Rules", level: 2 },
   { id: "academic-integrity", text: "Academic Integrity", level: 2 },
-  { id: "predictions-csv-schema", text: "predictions.csv Schema", level: 2 },
-  { id: "error-codes", text: "Error Codes", level: 2 },
+  { id: "allowed-model-formats", text: "Allowed Model Formats", level: 2 },
+  { id: "submission-constraints", text: "Submission Constraints", level: 2 },
 ];
 
 export default function DocsPage() {
@@ -46,8 +47,8 @@ export default function DocsPage() {
         <Badge variant="secondary" className="text-xs">v1.0</Badge>
         <h1 className="text-3xl font-bold tracking-tight">Documentation</h1>
         <p className="text-muted-foreground text-base leading-relaxed max-w-2xl">
-          Complete reference for the Evalda platform — submissions, scoring, teams, and
-          competition guidelines.
+          Everything you need for the DataQuest hackathon — how to submit, how scoring works,
+          and what’s expected in each phase.
         </p>
       </div>
 
@@ -55,8 +56,8 @@ export default function DocsPage() {
       <QuickStartSection />
       <PlatformOverviewSection />
       <FileFormatSection />
-      <SubmissionLimitsSection />
       <ScoringSection />
+      <SubmissionLimitsSection />
       <TeamManagementSection />
       <RulesSection />
       <ReferenceSection />
