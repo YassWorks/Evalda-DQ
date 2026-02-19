@@ -111,6 +111,13 @@ AS $$
 DECLARE
     _whitelist RECORD;
 BEGIN
+    -- Allow service_role to create users without whitelist check (admin seeding)
+    IF current_setting('role', true) = 'service_role' THEN
+        INSERT INTO public.profiles (id, email, team_id)
+        VALUES (NEW.id, NEW.email, NULL);
+        RETURN NEW;
+    END IF;
+
     -- Look up the new user's email in the whitelist
     SELECT team_id, is_leader
       INTO _whitelist

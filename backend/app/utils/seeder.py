@@ -78,6 +78,48 @@ async def seed_teams(db: AsyncClient) -> None:
     logger.info("Team seeding complete.")
 
 
-def seed_admin(db: AsyncClient) -> None:
-    """Seeding admin user with email from settings.ADMIN_EMAIL and password from settings.ADMIN_PASSWORD."""
-    ...
+async def seed_admin(db: AsyncClient) -> None:
+    """Seed a shared admin account. Idempotent — skips if already exists."""
+    from app.src.settings.settings import settings
+
+    email = settings.ADMIN_EMAIL
+    password = settings.ADMIN_PASSWORD
+
+    if not email or not password:
+        logger.warning("ADMIN_EMAIL or ADMIN_PASSWORD not set — skipping admin seed.")
+        return
+
+    # Check if admin profile already exists
+    existing = await (
+        db.table("profiles")
+        .select("id")
+        .eq("email", email)
+        .maybe_single()
+        .execute()
+    )
+
+    if existing and existing.data:
+        logger.info(f"Admin user '{email}' already exists, skipping.")
+        return
+
+    # Create auth user via admin API (service_role bypasses whitelist in trigger)
+    res = await db.auth.admin.create_user(
+        {
+            "email": email,
+            "password": password,
+            "email_confirm": True,
+        }
+    )
+
+    user_id = res.user.id
+    logger.info(f"Created admin auth user '{email}' (id={user_id})")
+
+    # Promote to admin role (service_role is allowed by protect_role_on_update trigger)
+    await (
+        db.table("profiles")
+        .update({"role": "admin"})
+        .eq("id", user_id)
+        .execute()
+    )
+
+    logger.info(f"Admin user '{email}' promoted to admin role.")
