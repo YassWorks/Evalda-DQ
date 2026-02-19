@@ -60,7 +60,14 @@ export function Footer() {
                 alt="CS Logo"
                 width={48}
                 height={48}
-                className="h-8 w-auto object-contain"
+                className="h-8 w-auto block dark:hidden object-contain"
+              />
+              <Image
+                src="/cs_logo_dark.svg"
+                alt="CS Logo"
+                width={48}
+                height={48}
+                className="h-8 w-auto hidden dark:block object-contain"
               />
               <span className="text-base font-light text-muted-foreground/40">×</span>
               <Image
