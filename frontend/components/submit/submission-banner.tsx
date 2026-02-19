@@ -1,11 +1,9 @@
 import { Download, FileText, Box, BookOpen } from "lucide-react";
 import Link from "next/link";
 
-// TODO: Replace FILE_ID with the actual Google Drive file ID once available
 const DATASET_DOWNLOAD_URL =
   "https://drive.google.com/uc?export=download&id=FILE_ID";
 
-// TODO: Update this when the final zip size is known
 const DATASET_SIZE = "~XX MB";
 
 const FILES = [
