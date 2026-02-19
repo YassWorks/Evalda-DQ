@@ -20,10 +20,9 @@ class Profile(BaseModel):
 class Team(BaseModel):
     id: str
     name: str
-    join_code: str
     submissions_count: int
     best_score: float
-    creator_id: str
+    creator_id: str | None
     github_repo_link: str | None
     created_at: str
     updated_at: str

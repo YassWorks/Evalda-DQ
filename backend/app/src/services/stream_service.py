@@ -1,43 +1,11 @@
-from typing import Annotated
-from fastapi import Request, WebSocket, Depends, WebSocketDisconnect
+from fastapi import WebSocketDisconnect, WebSocket
 import redis.asyncio as aioredis
 from app.utils.logger import get_logger
-from app.src.db.client import SupabaseDbDepWs
+from app.src.db.client import SupabaseDbDepWs, RedisDepWs
 from supabase import AsyncClient
 
 
 logger = get_logger(__name__)
-
-# --- Annotations for Redis dependency injection ---
-
-
-async def get_redis_client(request: Request):
-    """Dependency for HTTP routes."""
-    pool = request.app.state.redis_pool
-    client = aioredis.Redis(connection_pool=pool)
-    try:
-        yield client
-    finally:
-        await client.close()
-
-
-async def get_redis_stream_client(websocket: WebSocket):
-    """
-    Dependency specifically for WebSockets.
-    Accessible by Router to initialize Guard.
-    """
-    pool = websocket.app.state.redis_pool
-    client = aioredis.Redis(connection_pool=pool)
-    try:
-        yield client
-    finally:
-        await client.close()
-
-
-RedisDep = Annotated[aioredis.Redis, Depends(get_redis_client)]
-RedisStreamDep = Annotated[aioredis.Redis, Depends(get_redis_stream_client)]
-
-# --------------------------------------------------
 
 
 class StreamService:
@@ -127,6 +95,6 @@ class StreamService:
                 pass
 
 
-def get_stream_service(redis: RedisStreamDep, db: SupabaseDbDepWs) -> StreamService:
+def get_stream_service(redis: RedisDepWs, db: SupabaseDbDepWs) -> StreamService:
     """Factory function for StreamService dependency injection."""
     return StreamService(redis, db)

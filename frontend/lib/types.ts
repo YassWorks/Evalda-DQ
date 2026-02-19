@@ -18,10 +18,9 @@ export interface Profile {
 export interface Team {
   id: string;
   name: string;
-  join_code: string;
   submissions_count: number;
   best_score: number;
-  creator_id: string;
+  creator_id: string | null;
   github_repo_link: string | null;
   created_at: string;
   updated_at: string;
@@ -52,4 +51,19 @@ export interface PaginatedSubmissions {
   total: number;
   page: number;
   page_size: number;
+}
+
+// Leaderboard types
+export interface LeaderboardEntry {
+  rank: number;
+  best_score: number;
+  team_name: string | null;
+}
+
+export interface LeaderboardResponse {
+  competition_start: string | null;
+  competition_end: string | null;
+  blind_start: string | null;
+  is_blind: boolean;
+  leaderboard: LeaderboardEntry[];
 }

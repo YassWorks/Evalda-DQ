@@ -92,7 +92,7 @@ export function AdminUsersPanel() {
 
       setUsers(usersWithTeamNames);
       setTotalCount(count || 0);
-    } catch (error) {
+    } catch {
     } finally {
       setLoading(false);
     }
@@ -141,14 +141,14 @@ export function AdminUsersPanel() {
           </div>
         ) : (
           <>
-            <div className="border rounded-lg overflow-hidden flex-1">
+            <div className="border rounded-lg overflow-hidden flex-1 p-5">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Email</TableHead>
-                    <TableHead>Role</TableHead>
-                    <TableHead>Team</TableHead>
-                    <TableHead>Joined</TableHead>
+                    <TableHead className="w-[35%]">Email</TableHead>
+                    <TableHead className="w-[15%]">Role</TableHead>
+                    <TableHead className="w-[30%]">Team</TableHead>
+                    <TableHead className="w-[20%]">Joined</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

@@ -66,6 +66,7 @@ export function UpdatePasswordForm({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pr-10"
+                    maxLength={100}
                   />
                   <button
                     type="button"

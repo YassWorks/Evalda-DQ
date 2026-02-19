@@ -45,11 +45,15 @@ export function SignUpForm({
       const { error } = await supabase.auth.signUp({
         email,
         password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
       });
-      if (error) throw error;
+      if (error) {
+        if (error.message?.includes("Database error saving new user")) {
+          throw new Error(
+            "Email not found in participant list. Use the same email you registered with."
+          );
+        }
+        throw error;
+      }
       router.push("/auth/sign-up-success");
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred");
@@ -77,6 +81,7 @@ export function SignUpForm({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  maxLength={100}
                 />
               </div>
               <div className="grid gap-2">
@@ -91,6 +96,7 @@ export function SignUpForm({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pr-10"
+                    maxLength={100}
                   />
                   <button
                     type="button"
@@ -117,6 +123,7 @@ export function SignUpForm({
                     value={repeatPassword}
                     onChange={(e) => setRepeatPassword(e.target.value)}
                     className="pr-10"
+                    maxLength={100}
                   />
                   <button
                     type="button"

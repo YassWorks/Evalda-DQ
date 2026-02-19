@@ -2,9 +2,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 from supabase import acreate_client
-from app.src.routers import submissions, verdict
+from app.src.routers import submissions, verdict, leaderboard
 from app.utils.logger import get_logger
-from app.utils.data import download_validation_data
+from app.utils.data import download_validation_data, download_team_data
+from app.utils.seeder import seed_teams, seed_admin
 from app.src.settings.settings import settings
 import redis.asyncio as aioredis
 import asyncio
@@ -40,6 +41,21 @@ async def lifespan(app: FastAPI):
         download_validation_data(path="/mnt/valid_data")
         logger.info("Validation data downloaded successfully.")
 
+        # download team data to a shared volume
+        logger.info("Downloading team data...")
+        download_team_data(path="/app/data")
+        logger.info("Team data downloaded successfully.")
+
+        # seed teams and whitelist from data/teams.json
+        logger.info("Seeding teams and whitelist...")
+        await seed_teams(app.state.db)
+        logger.info("Team seeding step complete.")
+        
+        # seed admin user
+        logger.info("Seeding admin user...")
+        await seed_admin(app.state.db)
+        logger.info("Admin user seeding step complete.")
+
         # register the rate limiter
         app.state.limiter = limiter
 
@@ -51,7 +67,7 @@ async def lifespan(app: FastAPI):
         janitor_task = asyncio.create_task(background_janitor_loop(app.state.db))
 
     except Exception as e:
-        logger.error(f"Error creating Supabase client: {e}")
+        logger.error(f"Error during application startup: {e}")
         raise e
 
     yield  # <-- app runs here
@@ -73,9 +89,7 @@ app = FastAPI(
 )
 
 
-app.add_middleware(
-    ProxyHeadersMiddleware, trusted_hosts=["*"]  # nginx
-)
+app.add_middleware(ProxyHeadersMiddleware, trusted_hosts=["*"])  # nginx
 
 
 app.add_middleware(
@@ -87,3 +101,4 @@ app.add_middleware(
 
 app.include_router(submissions.router)
 app.include_router(verdict.router)
+app.include_router(leaderboard.router)

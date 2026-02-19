@@ -1,16 +1,19 @@
 import { AppNav } from "@/components/layout/app-nav";
-import { AppFooter } from "@/components/layout/app-footer";
+import { HeroSection } from "@/components/landing/hero-section";
+import { StatsStrip } from "@/components/landing/stats-strip";
+import { FeatureCards } from "@/components/landing/feature-cards";
+import { PhaseTimeline } from "@/components/landing/phase-timeline";
+import { CTASection } from "@/components/landing/cta-section";
 
 export default function Home() {
   return (
     <main className="flex-1 w-full flex flex-col items-center min-h-screen">
       <AppNav showHomeLink={false} />
-
-      <div className="flex-1 flex flex-col gap-20 max-w-5xl p-5 w-full items-center justify-center">
-        <h1 className="text-4xl font-bold">Welcome to DO-judge</h1>
-      </div>
-
-      <AppFooter />
+      <HeroSection />
+      <StatsStrip />
+      <FeatureCards />
+      <PhaseTimeline />
+      <CTASection />
     </main>
   );
 }

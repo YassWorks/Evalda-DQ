@@ -1,7 +1,6 @@
 "use client";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
-import { TeamJoinCodeBadge } from "@/components/team/team-join-code-badge";
 import { TeamHeader } from "@/components/team/team-header";
 import { TeamStats } from "@/components/team/team-stats";
 import { TeamMembersTable } from "@/components/team/team-members-table";
@@ -26,7 +25,6 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
 
   return (
     <div className="space-y-6 relative">
-      <TeamJoinCodeBadge joinCode={team.join_code} />
       <TeamHeader teamName={team.name} />
       <TeamStats
         submissionsCount={team.submissions_count}
@@ -38,7 +36,7 @@ export function TeamInfo({ team, members, currentUserId }: TeamInfoProps) {
         currentUserId={currentUserId}
         creatorId={team.creator_id}
       />
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 min-w-0">
         <TeamRepoLink
           teamId={team.id}
           currentRepoLink={team.github_repo_link}

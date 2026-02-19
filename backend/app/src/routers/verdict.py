@@ -1,12 +1,8 @@
 from fastapi import APIRouter, Depends, WebSocket, status
-from app.src.services.stream_service import (
-    get_stream_service,
-    StreamService,
-    get_redis_stream_client,
-)
+from app.src.services.stream_service import get_stream_service, StreamService
 from app.src.auth.ws_guard import WebSocketGuard
 from app.src.auth.rules import authenticate_websocket
-from app.src.db.client import SupabaseDbDepWs
+from app.src.db.client import SupabaseDbDepWs, RedisDepWs
 from app.utils.logger import get_logger
 import redis.asyncio as aioredis
 
@@ -14,7 +10,7 @@ router = APIRouter(prefix="/verdict", tags=["Verdict"])
 logger = get_logger(__name__)
 
 
-async def get_ws_guard(redis: aioredis.Redis = Depends(get_redis_stream_client)):
+async def get_ws_guard(redis: RedisDepWs):
     """Factory function for WebSocketGuard dependency injection."""
     return WebSocketGuard(redis)
 

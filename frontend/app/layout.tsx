@@ -4,6 +4,7 @@ import { ThemeProvider } from "next-themes";
 import { Toaster } from "@/components/ui/sonner";
 import { QueryProvider } from "@/lib/query-provider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { Footer } from "@/components/footer";
 import "./globals.css";
 
 const defaultUrl = process.env.VERCEL_URL
@@ -12,7 +13,7 @@ const defaultUrl = process.env.VERCEL_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(defaultUrl),
-  title: "DO-judge",
+  title: "Evalda",
   description: "The DataQuest Online Judge Platform",
 };
 
@@ -39,6 +40,7 @@ export default function RootLayout({
           <QueryProvider>
             <TooltipProvider delayDuration={200}>
               {children}
+              <Footer />
             </TooltipProvider>
           </QueryProvider>
           <Toaster />

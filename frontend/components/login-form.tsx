@@ -69,6 +69,7 @@ export function LoginForm({
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
+                  maxLength={100}
                 />
               </div>
               <div className="grid gap-2">
@@ -89,6 +90,7 @@ export function LoginForm({
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pr-10"
+                    maxLength={100}
                   />
                   <button
                     type="button"
