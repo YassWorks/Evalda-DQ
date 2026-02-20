@@ -158,6 +158,9 @@ def process_submission(self, job_id: str):
         db.rpc("increment_submission_count", {"team_id": team_id}).execute()
         logger.info(f"[{job_id}] Team submission count updated.")
 
+        db.rpc("update_best_score", {"p_team_id": team_id}).execute()
+        logger.info(f"[{job_id}] Team best score updated.")
+
         _stream_update(
             stream_key,
             "accepted",
