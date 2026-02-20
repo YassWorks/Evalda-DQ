@@ -140,3 +140,5 @@ pyproject.toml
 test_workflow.py
 
 **/test_example/**
+**/test_example/
+
