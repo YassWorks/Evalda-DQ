@@ -80,7 +80,7 @@ class StreamService:
                         # update cursor
                         last_id = message_id
 
-                        if payload.get("status") in ["completed", "failed", "error"]:
+                        if payload.get("status") in ["accepted", "rejected", "completed", "failed", "error"]:
                             logger.info(f"Stream {submission_id} finished.")
                             await websocket.close()
                             return
