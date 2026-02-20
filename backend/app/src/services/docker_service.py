@@ -75,8 +75,8 @@ class DockerService:
         Raises HTTPException(503) if Docker is unavailable.
         """
         try:
-            self.client.images.get(image_name)
-        except ImageNotFound:
+        #     self.client.images.get(image_name)
+        # except ImageNotFound:
             if operation == "build":
                 if not build_context:
                     raise ValueError(

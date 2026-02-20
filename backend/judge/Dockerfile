@@ -18,6 +18,6 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY requirements.txt .
 RUN uv pip install --system --no-cache --index-strategy unsafe-best-match -r requirements.txt
 
-COPY judge.py .
+COPY runner.py .
 
-CMD ["python", "/app/judge.py"]
+CMD ["python", "/app/runner.py"]

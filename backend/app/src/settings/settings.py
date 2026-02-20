@@ -7,7 +7,7 @@ class Settings:
 
     SUPABASE_URL: str = os.getenv("SUPABASE_URL")
     SUPABASE_KEY: str = os.getenv("SUPABASE_KEY")
-    
+
     ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL")
     ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD")
 
@@ -63,10 +63,12 @@ class Settings:
     JUDGING_BASE_DIR_CONTAINER = "/judging"
 
     # --- validation data settings ---
-    VALID_DATA_HOST_DIR: str = os.getenv(
-        "VALID_DATA_HOST_DIR"
+    FEATURES_DATA_HOST_DIR: str = os.getenv(
+        "FEATURES_DATA_HOST_DIR"
     )  # <-- value fed at runtime via compose.yml
-    VALID_DATA_RUNNER_DIR: str = "/data"
+    FEATURES_DATA_RUNNER_DIR: str = "/features"
+
+    LABELS_DATA_HOST_DIR: str = os.getenv("LABELS_DATA_HOST_DIR")
 
     # ---------------------------------------------------
     # ---------------------------------------------------
@@ -90,9 +92,11 @@ class Settings:
     FRONTEND_URL: str = os.getenv("FRONTEND_URL", "*")
 
     # --- competition timing ---
-    COMPETITION_START: str = os.getenv("COMPETITION_START", "")  # ISO format: "2025-07-01T09:00:00Z"
-    COMPETITION_END: str = os.getenv("COMPETITION_END", "")      # ISO format: "2025-07-01T16:00:00Z" (7 hours)
-    BLIND_DURATION_HOURS: float = float(os.getenv("BLIND_DURATION_HOURS", "2"))  # last N hours are blind
+
+    # in ISO format, e.g. "2024-07-01T00:00:00Z"
+    COMPETITION_START: str = os.getenv("COMPETITION_START", "")
+    COMPETITION_END: str = os.getenv("COMPETITION_END", "")
+    BLIND_DURATION_HOURS: float = float(os.getenv("BLIND_DURATION_HOURS", "2"))
 
 
 settings = Settings()

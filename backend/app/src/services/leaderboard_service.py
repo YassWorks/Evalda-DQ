@@ -3,7 +3,6 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 import redis.asyncio as aioredis
-from fastapi import Depends
 from supabase import AsyncClient
 
 from app.src.db.client import SupabaseDbDep, RedisDep
