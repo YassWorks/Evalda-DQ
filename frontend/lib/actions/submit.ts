@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
+console.log("[DEBUG] BACKEND_URL resolved to:", BACKEND_URL);
 
 export async function submitSolution(formData: FormData) {
   const supabase = await createClient();
@@ -67,17 +68,29 @@ export async function getSubmissionsRemaining() {
     throw new Error("Not authenticated");
   }
 
-  const response = await fetch(`${BACKEND_URL}/submissions/remaining`, {
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-    },
-    cache: "no-store",
-  });
+  const url = `${BACKEND_URL}/submissions/remaining`;
+  console.log("[DEBUG] Fetching:", url);
 
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({ detail: "Failed to fetch remaining submissions" }));
-    throw new Error(error.detail || "Failed to fetch remaining submissions");
+  try {
+    const response = await fetch(url, {
+      headers: {
+        Authorization: `Bearer ${session.access_token}`,
+      },
+      cache: "no-store",
+    });
+
+    console.log("[DEBUG] Response status:", response.status, response.statusText);
+    const body = await response.text();
+    console.log("[DEBUG] Response body:", body.substring(0, 500));
+
+    if (!response.ok) {
+      throw new Error(body || "Failed to fetch remaining submissions");
+    }
+
+    return JSON.parse(body) as { remaining: number; max: number };
+  } catch (err: unknown) {
+    const errorMsg = err instanceof Error ? err.message : String(err);
+    console.error("[DEBUG] Fetch error:", errorMsg);
+    throw err;
   }
-
-  return (await response.json()) as { remaining: number; max: number };
 }
