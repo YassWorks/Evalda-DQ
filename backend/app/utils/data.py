@@ -1,6 +1,21 @@
-def download_validation_data(path: str = "/mnt/valid_data"):
+def download_validation_data():
     """Download validation data from a remote source and save it to the local filesystem."""
-    pass
+    path_features = "/mnt/features_data"
+    path_labels = "/mnt/labels_data"
+    with open(path_features + "/features.csv", "w", newline="") as features_file:
+        features_file.write("id,feature1,feature2,feature3\n")
+        features_file.write("0,1.0,2.0,3.0\n")
+        features_file.write("1,4.0,5.0,6.0\n")
+        features_file.write("2,7.0,8.0,9.0\n")
+        features_file.write("3,10.0,11.0,12.0\n")
+        features_file.write("4,13.0,14.0,15.0\n")
+    with open(path_labels + "/labels.csv", "w", newline="") as labels_file:
+        labels_file.write("id,label\n")
+        labels_file.write("0,0\n")
+        labels_file.write("1,1\n")
+        labels_file.write("2,0\n")
+        labels_file.write("3,1\n")
+        labels_file.write("4,0\n")
 
 
 def download_team_data(path: str = "/app/data"):

@@ -38,7 +38,7 @@ async def lifespan(app: FastAPI):
 
         # download validation data to a shared volume
         logger.info("Downloading validation data...")
-        download_validation_data(path="/mnt/valid_data")
+        download_validation_data()
         logger.info("Validation data downloaded successfully.")
 
         # download team data to a shared volume

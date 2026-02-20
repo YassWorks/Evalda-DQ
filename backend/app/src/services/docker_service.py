@@ -12,6 +12,9 @@ from app.src.settings.settings import settings
 logger = get_logger(__name__)
 
 
+_BUILDER_NETWORK_NAME = "dqjudge-builder-net"  # isolated network for builder
+
+
 class DockerService:
     """
     Centralized Docker operations layer.
@@ -27,6 +30,29 @@ class DockerService:
         if self._client is None:
             self._client = docker.from_env()
         return self._client
+
+    def ensure_builder_network(self) -> str:
+        """
+        Create (or reuse) an isolated Docker network for the builder phase.
+        The network uses 'internal=False' so containers can reach the
+        internet (PyPI), but has 'com.docker.network.bridge.enable_icc=false'
+        to block inter-container traffic.
+
+        Returns the network name.
+        """
+        try:
+            self.client.networks.get(_BUILDER_NETWORK_NAME)
+        except docker.errors.NotFound:
+            logger.info(f"Creating isolated builder network '{_BUILDER_NETWORK_NAME}'")
+            self.client.networks.create(
+                name=_BUILDER_NETWORK_NAME,
+                driver="bridge",
+                internal=False,  # allow outbound internet (for PyPI)
+                options={
+                    "com.docker.network.bridge.enable_icc": "false",
+                },
+            )
+        return _BUILDER_NETWORK_NAME
 
     def get_volume_mountpoint(self, volume_name: str) -> str:
         """Get the host filesystem path where a Docker volume is mounted."""
@@ -49,8 +75,8 @@ class DockerService:
         Raises HTTPException(503) if Docker is unavailable.
         """
         try:
-            self.client.images.get(image_name)
-        except ImageNotFound:
+        #     self.client.images.get(image_name)
+        # except ImageNotFound:
             if operation == "build":
                 if not build_context:
                     raise ValueError(

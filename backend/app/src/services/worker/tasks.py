@@ -9,6 +9,7 @@ from app.src.settings.settings import settings
 from app.src.db.client import get_sync_client
 from app.src.services.judge_service import JudgeContainerError, JudgeService
 from app.src.services.docker_service import DockerService
+from app.src.services.scorer import score_submission
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -105,10 +106,19 @@ def process_submission(self, job_id: str):
         _stream_update(stream_key, "processing", "Running evaluation...", "55")
 
         # ------------------------------------------------------------------
-        # Phase C -- Runner (execute judge.py)
+        # Phase C -- Runner (execute user code with features only)
         # ------------------------------------------------------------------
         logger.info(f"[{job_id}] Starting Runner phase.")
-        verdict = judge_service.run_runner(job_id)
+        judge_service.run_runner(job_id)
+
+        # ------------------------------------------------------------------
+        # Phase D -- Scorer (trusted, no user code)
+        # ------------------------------------------------------------------
+        logger.info(f"[{job_id}] Scoring submission (trusted scorer).")
+        verdict = score_submission(
+            job_dir=str(job_dir),
+            valid_csv_path="/mnt/labels_data/labels.csv",
+        )
 
         # ------------------------------------------------------------------
         # Result: update DB and stream
@@ -192,7 +202,7 @@ def process_submission(self, job_id: str):
                 exc_info=True,
             )
 
-        _stream_update(stream_key, "rejected", "An internal error occurred.", "0")
+        _stream_update(stream_key, "rejected", "Submission processing failed.", "0")
         raise exc
 
     finally:
