@@ -75,8 +75,6 @@ async def seed_teams(db: AsyncClient) -> None:
                 .execute()
             )
 
-    logger.info("Team seeding complete.")
-
 
 async def seed_admin(db: AsyncClient) -> None:
     """Seed a shared admin account. Idempotent — skips if already exists."""
