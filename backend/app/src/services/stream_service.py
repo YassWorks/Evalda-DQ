@@ -7,15 +7,12 @@ from supabase import AsyncClient
 
 logger = get_logger(__name__)
 
-# Statuses that signal the end of the judging pipeline.
-# Must stay in sync with the terminal statuses emitted by
-# _stream_update() in worker/tasks.py ("accepted", "rejected").
+# from worker/tasks.py ("accepted", "rejected").
 TERMINAL_STATUSES = frozenset({"accepted", "rejected"})
 
-# If no message arrives for this many consecutive heartbeat cycles,
+# if no message arrives for this many consecutive heartbeat cycles,
 # assume the worker crashed and close the connection.
-# Each cycle is ~5 s (the xread block time), so 60 cycles ≈ 5 minutes.
-MAX_IDLE_HEARTBEATS = 60
+MAX_IDLE_HEARTBEATS = 120
 
 
 class StreamService:
@@ -86,9 +83,7 @@ class StreamService:
                             f"Stream {submission_id} timed out after "
                             f"{MAX_IDLE_HEARTBEATS} idle cycles. Closing."
                         )
-                        await websocket.close(
-                            code=1011, reason="Stream timed out"
-                        )
+                        await websocket.close(code=1011, reason="Stream timed out")
                         return
                     await websocket.send_json({"type": "heartbeat"})
                     continue
