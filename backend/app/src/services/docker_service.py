@@ -74,6 +74,7 @@ class DockerService:
         If not, either build it from a context or pull it from a registry.
         Raises HTTPException(503) if Docker is unavailable.
         """
+        # TODO: remove comment when done
         try:
         #     self.client.images.get(image_name)
         # except ImageNotFound:

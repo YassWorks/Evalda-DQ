@@ -54,9 +54,7 @@ def process_submission(self, job_id: str):
     job_dir = Path(settings.JUDGING_PATH) / job_id
 
     try:
-        # ------------------------------------------------------------------
-        # Setup: DB client, job directory, download zip
-        # ------------------------------------------------------------------
+        # -- Setup: DB client, job directory, download zip
         db = get_sync_client()
         judge_service = JudgeService(DockerService())
 
@@ -88,7 +86,7 @@ def process_submission(self, job_id: str):
 
         # ------------------------------------------------------------------
         # Phase A -- Extractor (secure unzip + requirements.txt check)
-        # ------------------------------------------------------------------
+        
         logger.info(f"[{job_id}] Starting Extractor phase.")
         requirements_txt = judge_service.run_extractor(job_id)
         logger.info(f"[{job_id}] Extractor passed. Requirements:\n{requirements_txt}")
@@ -99,7 +97,7 @@ def process_submission(self, job_id: str):
 
         # ------------------------------------------------------------------
         # Phase B -- Builder (install deps with uv)
-        # ------------------------------------------------------------------
+        
         logger.info(f"[{job_id}] Starting Builder phase.")
         judge_service.run_builder(job_id)
 
@@ -107,13 +105,13 @@ def process_submission(self, job_id: str):
 
         # ------------------------------------------------------------------
         # Phase C -- Runner (execute user code with features only)
-        # ------------------------------------------------------------------
+
         logger.info(f"[{job_id}] Starting Runner phase.")
         judge_service.run_runner(job_id)
 
         # ------------------------------------------------------------------
         # Phase D -- Scorer (trusted, no user code)
-        # ------------------------------------------------------------------
+
         logger.info(f"[{job_id}] Scoring submission (trusted scorer).")
         verdict = score_submission(
             job_dir=str(job_dir),
@@ -122,7 +120,7 @@ def process_submission(self, job_id: str):
 
         # ------------------------------------------------------------------
         # Result: update DB and stream
-        # ------------------------------------------------------------------
+
         db.table("submissions").update(
             {
                 "status": "accepted",

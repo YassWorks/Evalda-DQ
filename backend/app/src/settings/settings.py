@@ -93,7 +93,7 @@ class Settings:
 
     # --- competition timing ---
 
-    # in ISO format, e.g. "2024-07-01T00:00:00Z"
+    # in ISO format
     COMPETITION_START: str = os.getenv("COMPETITION_START", "")
     COMPETITION_END: str = os.getenv("COMPETITION_END", "")
     BLIND_DURATION_HOURS: float = float(os.getenv("BLIND_DURATION_HOURS", "1"))

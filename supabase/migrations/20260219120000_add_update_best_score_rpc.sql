@@ -1,5 +1,4 @@
--- Recompute teams.best_score from accepted submissions.
--- Called by the backend after a submission is scored.
+-- recompute teams.best_score from accepted submissions.
 create or replace function public.update_best_score(p_team_id uuid)
 returns void
 language sql
@@ -17,5 +16,5 @@ as $$
     where id = p_team_id;
 $$;
 
--- Permissions: allow service_role (backend) to call it
+
 grant execute on function public.update_best_score(uuid) to service_role;

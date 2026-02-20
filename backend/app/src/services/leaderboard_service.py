@@ -32,10 +32,6 @@ class LeaderboardService:
         self.db = db
         self.redis = redis
 
-    # ------------------------------------------------------------------
-    # Public API
-    # ------------------------------------------------------------------
-
     async def get_leaderboard(
         self, caller_user_id: Optional[str] = None
     ) -> LeaderboardResponse:
@@ -59,10 +55,6 @@ class LeaderboardService:
             ranked, caller_team_id, is_blind, comp_start, comp_end, blind_start
         )
 
-    # ------------------------------------------------------------------
-    # Internals — competition timing
-    # ------------------------------------------------------------------
-
     @staticmethod
     def _compute_blind_start(
         competition_end: Optional[datetime],
@@ -70,10 +62,6 @@ class LeaderboardService:
         if competition_end is None:
             return None
         return competition_end - timedelta(hours=settings.BLIND_DURATION_HOURS)
-
-    # ------------------------------------------------------------------
-    # Internals — data access
-    # ------------------------------------------------------------------
 
     async def _resolve_team_id(self, user_id: Optional[str]) -> Optional[str]:
         """Look up the team_id for a user from the profiles table."""
@@ -112,10 +100,6 @@ class LeaderboardService:
             for idx, row in enumerate(response.data or [], start=1)
         ]
 
-    # ------------------------------------------------------------------
-    # Internals — blind-mode caching
-    # ------------------------------------------------------------------
-
     async def _get_ranked_teams(
         self,
         is_blind: bool,
@@ -128,26 +112,15 @@ class LeaderboardService:
             if cached is not None:
                 return json.loads(cached)
 
-            # First request after blind mode started — snapshot current data
             ranked = await self._fetch_from_db()
-            ttl = (
-                int((comp_end - now).total_seconds() + 3600)
-                if comp_end
-                else 86400
-            )
-            await self.redis.set(
-                REDIS_FROZEN_KEY, json.dumps(ranked), ex=max(ttl, 60)
-            )
+            ttl = int((comp_end - now).total_seconds() + 3600) if comp_end else 86400
+            await self.redis.set(REDIS_FROZEN_KEY, json.dumps(ranked), ex=max(ttl, 60))
             return ranked
 
-        # Outside blind window — serve fresh, clear any stale cache
+        # outside blind window -> serve fresh, clear any stale cache
         ranked = await self._fetch_from_db()
         await self.redis.delete(REDIS_FROZEN_KEY)
         return ranked
-
-    # ------------------------------------------------------------------
-    # Internals — response building
-    # ------------------------------------------------------------------
 
     @staticmethod
     def _build_response(
@@ -164,8 +137,7 @@ class LeaderboardService:
                 best_score=row["best_score"],
                 team_name=(
                     row["team_name"]
-                    if caller_team_id is not None
-                    and row["team_id"] == caller_team_id
+                    if caller_team_id is not None and row["team_id"] == caller_team_id
                     else None
                 ),
             )
@@ -180,12 +152,5 @@ class LeaderboardService:
         )
 
 
-# ---------------------------------------------------------------------------
-# FastAPI dependency
-# ---------------------------------------------------------------------------
-
-
-def get_leaderboard_service(
-    db: SupabaseDbDep, redis: RedisDep
-) -> LeaderboardService:
+def get_leaderboard_service(db: SupabaseDbDep, redis: RedisDep) -> LeaderboardService:
     return LeaderboardService(db, redis)
