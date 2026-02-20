@@ -1,3 +1,4 @@
+import csv
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,9 @@ from app.src.services.scripts import load_script, fill_template
 from app.src.services.docker_service import DockerService, get_docker_service
 
 logger = get_logger(__name__)
+
+# Worker-visible path where valid.csv is mounted (read-only).
+_VALID_DATA_WORKER_DIR = "/mnt/valid_data"
 
 _JUDGE_FAIL_PREFIX = "[JUDGE FAIL]"
 
@@ -25,12 +29,13 @@ class JudgeContainerError(Exception):
 
 class JudgeService:
     """
-    Orchestrates the 3-phase judging pipeline for a single job.
+    Orchestrates the judging pipeline for a single job.
     Coordinates container execution for extraction, building, and running.
 
-    Phase A -- Extractor: securely unzips submission, validates requirements.txt.
-    Phase B -- Builder:   installs user dependencies with uv.
-    Phase C -- Runner:    executes the judge script in a locked-down sandbox.
+    Phase A -- Extractor:  securely unzips submission, validates requirements.txt.
+    Phase B -- Builder:    installs user dependencies with uv.
+    Phase C -- Runner:     executes user code in a sandbox (features only, no labels).
+    Phase D -- Scorer:     trusted scoring in the worker (see scorer.py).
     """
 
     def __init__(self, docker_service: DockerService):
@@ -164,10 +169,40 @@ class JudgeService:
         finally:
             self.docker.remove_container(container)
 
-    def run_runner(self, job_id: str) -> dict:
+    def prepare_features(self, job_id: str):
         """
-        Execute the baked-in judge.py inside a locked-down container.
-        Returns the parsed JSON verdict dict: {size, accuracy, duration}.
+        Read valid.csv and write a features-only CSV (without the 'label'
+        column) into the job's sandbox directory.  This is the only data
+        the runner container will see -- ground-truth labels stay on the
+        worker side and are never mounted into any untrusted container.
+        """
+        valid_csv = Path(_VALID_DATA_WORKER_DIR) / "valid.csv"
+        if not valid_csv.exists():
+            raise JudgeContainerError(
+                "Scorer", f"Validation data not found at {valid_csv}"
+            )
+
+        job_dir = Path(settings.JUDGING_PATH) / job_id
+        features_csv = job_dir / "features.csv"
+
+        with open(valid_csv, "r", newline="") as src, \
+             open(features_csv, "w", newline="") as dst:
+            reader = csv.DictReader(src)
+            fieldnames = [f for f in (reader.fieldnames or []) if f != "label"]
+            writer = csv.DictWriter(dst, fieldnames=fieldnames)
+            writer.writeheader()
+            for row in reader:
+                writer.writerow({k: row[k] for k in fieldnames})
+
+        logger.info(f"[{job_id}] Prepared features.csv ({len(fieldnames)} columns).")
+
+    def run_runner(self, job_id: str):
+        """
+        Execute the untrusted runner inside a locked-down container.
+
+        The runner only has access to features (no labels).  It writes
+        predictions.json and meta.json to /sandbox/.  Scoring is done
+        separately by the trusted scorer.
         """
         libs_dir = "/sandbox/libs"
         code_dir = "/sandbox/code"
@@ -176,15 +211,13 @@ class JudgeService:
         try:
             self._ensure_judge_image()
 
-            volumes = self._get_volume_mount(job_id, read_only=True)
-            volumes[settings.VALID_DATA_HOST_DIR] = {
-                "bind": settings.VALID_DATA_RUNNER_DIR,
-                "mode": "ro",
-            }
+            # rw so the runner can write predictions.json + meta.json
+            volumes = self._get_volume_mount(job_id, read_only=False)
+            # NOTE: we do NOT mount VALID_DATA_HOST_DIR here -- no labels
 
             container = self.docker.run_container(
                 image=settings.JUDGE_IMAGE_NAME,
-                command="python /app/judge.py",
+                command="python /app/runner.py",
                 name=f"dqjudge-run-{job_id}",
                 volumes=volumes,
                 working_dir=code_dir,
@@ -201,33 +234,18 @@ class JudgeService:
             result = container.wait(timeout=settings.JUDGE_TIMEOUT_SECONDS)
             exit_code = result.get("StatusCode", -1)
 
-            stdout_logs = (
-                container.logs(stdout=True, stderr=False)
-                .decode(errors="replace")
-                .strip()
-            )
-            stderr_logs = (
-                container.logs(stdout=False, stderr=True)
-                .decode(errors="replace")
-                .strip()
-            )
-
             if exit_code != 0:
+                stderr_logs = (
+                    container.logs(stdout=False, stderr=True)
+                    .decode(errors="replace")
+                    .strip()
+                )
                 reason = self.docker.parse_logs_for_error(
                     stderr_logs, _JUDGE_FAIL_PREFIX, default="Execution failed."
                 )
                 raise JudgeContainerError("Runner", reason)
 
-            try:
-                verdict = json.loads(stdout_logs)
-            except json.JSONDecodeError:
-                logger.error(
-                    f"[{job_id}] Runner stdout was not valid JSON:\n{stdout_logs}"
-                )
-                raise JudgeContainerError("Runner", "Judge produced invalid output.")
-
-            logger.info(f"[{job_id}] Runner completed. Verdict: {verdict}")
-            return verdict
+            logger.info(f"[{job_id}] Runner completed. Predictions written.")
 
         except JudgeContainerError:
             raise
