@@ -12,10 +12,7 @@ from app.src.settings.settings import settings
 logger = get_logger(__name__)
 
 
-# Name of the isolated Docker network used by the builder phase.
-# This network has internet access (for PyPI) but blocks traffic to
-# the host and other containers on the default bridge.
-_BUILDER_NETWORK_NAME = "dqjudge-builder-net"
+_BUILDER_NETWORK_NAME = "dqjudge-builder-net"  # isolated network for builder
 
 
 class DockerService:

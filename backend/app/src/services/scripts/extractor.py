@@ -8,8 +8,7 @@ SUBMISSION_ZIP = "{{submission_zip}}"
 CODE_DIR = "{{code_dir}}"
 REQ_FILE = "{{req_file}}"
 
-# Dangerous pip options that can redirect installs or run arbitrary code.
-# Matches both long flags and their short aliases.
+
 _DANGEROUS_OPTIONS = re.compile(
     r"^\s*--(extra-index-url|index-url|find-links|trusted-host"
     r"|no-binary|pre|no-build-isolation|config-settings"
@@ -30,7 +29,6 @@ def sanitize_requirements(path: str) -> str:
         for lineno, raw_line in enumerate(f, 1):
             line = raw_line.strip()
             if not line or line.startswith("#"):
-                clean_lines.append(raw_line)
                 continue
             if _DANGEROUS_OPTIONS.search(line):
                 print(
@@ -43,7 +41,6 @@ def sanitize_requirements(path: str) -> str:
 
     sanitized = "".join(clean_lines)
 
-    # Overwrite the file so downstream builder only sees clean content.
     with open(path, "w") as f:
         f.write(sanitized)
 
