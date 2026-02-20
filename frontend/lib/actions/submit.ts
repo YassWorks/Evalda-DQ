@@ -63,6 +63,7 @@ export async function getSubmissionsRemaining() {
   } = await supabase.auth.getSession();
 
   if (!session?.access_token) {
+    console.log("[DEBUG] No session/token found");
     throw new Error("Not authenticated");
   }
 
