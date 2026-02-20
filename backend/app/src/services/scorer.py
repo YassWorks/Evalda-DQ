@@ -52,9 +52,7 @@ def compute_accuracy(predictions: list[Any], labels: list[Any]) -> float:
     """Compute accuracy as the fraction of correct predictions."""
     if not predictions or not labels:
         return 0.0
-    correct = sum(
-        _coerce_prediction(p) == l for p, l in zip(predictions, labels)
-    )
+    correct = sum(_coerce_prediction(p) == l for p, l in zip(predictions, labels))
     return correct / len(labels)
 
 
@@ -96,9 +94,10 @@ def score_submission(job_dir: str, valid_csv_path: str) -> dict:
     labels = _read_labels(valid_csv_path)
 
     if len(predictions) != len(labels):
-        logger.warning(
+        logger.error(
             f"Prediction count ({len(predictions)}) != label count ({len(labels)})"
         )
+        raise ValueError("Number of predictions does not match number of labels")
 
     accuracy = compute_accuracy(predictions, labels)
     final_score = calculate_score(accuracy, size, latency)

@@ -202,7 +202,7 @@ def process_submission(self, job_id: str):
                 exc_info=True,
             )
 
-        _stream_update(stream_key, "rejected", "An internal error occurred.", "0")
+        _stream_update(stream_key, "rejected", "Submission processing failed.", "0")
         raise exc
 
     finally:
