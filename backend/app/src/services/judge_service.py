@@ -108,7 +108,10 @@ class JudgeService:
     def run_builder(self, job_id: str):
         """
         Install user dependencies from requirements.txt into a libs folder
-        using uv inside the judge image (network=bridge, online).
+        using uv inside the judge image.
+
+        Uses an isolated Docker network that allows outbound internet
+        (for PyPI) but blocks access to the host and other containers.
         """
         libs_dir = "/sandbox/libs"
         req_file = "/sandbox/code/requirements.txt"
@@ -121,6 +124,7 @@ class JudgeService:
         container = None
         try:
             self._ensure_judge_image()
+            builder_network = self.docker.ensure_builder_network()
 
             volumes = self._get_volume_mount(job_id, read_only=False)
 
@@ -129,7 +133,7 @@ class JudgeService:
                 command=["bash", "-c", bash_script],
                 name=f"dqjudge-build-{job_id}",
                 volumes=volumes,
-                network_mode="bridge",
+                network_mode=builder_network,
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
                 tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
