@@ -3,6 +3,7 @@
 import { createClient } from "@/lib/supabase/server";
 
 const BACKEND_URL = process.env.BACKEND_URL || "http://localhost:8000";
+console.log("[DEBUG] BACKEND_URL resolved to:", BACKEND_URL);
 
 export async function submitSolution(formData: FormData) {
   const supabase = await createClient();
