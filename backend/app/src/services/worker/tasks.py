@@ -10,7 +10,6 @@ from app.src.db.client import get_sync_client
 from app.src.services.judge_service import JudgeContainerError, JudgeService
 from app.src.services.docker_service import DockerService
 from app.src.services.scorer import score_submission
-from app.src.services.scorer import score_submission
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -109,9 +108,6 @@ def process_submission(self, job_id: str):
         # ------------------------------------------------------------------
         # Phase C -- Runner (execute user code with features only)
         # ------------------------------------------------------------------
-        logger.info(f"[{job_id}] Preparing features (no labels).")
-        judge_service.prepare_features(job_id)
-
         logger.info(f"[{job_id}] Starting Runner phase.")
         judge_service.run_runner(job_id)
 

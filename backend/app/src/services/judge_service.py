@@ -10,9 +10,6 @@ from app.src.services.docker_service import DockerService, get_docker_service
 
 logger = get_logger(__name__)
 
-# Worker-visible path where valid.csv is mounted (read-only).
-_VALID_DATA_WORKER_DIR = "/mnt/valid_data"
-
 _JUDGE_FAIL_PREFIX = "[JUDGE FAIL]"
 
 
