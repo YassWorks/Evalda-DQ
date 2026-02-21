@@ -67,3 +67,34 @@ export interface LeaderboardResponse {
   is_blind: boolean;
   leaderboard: LeaderboardEntry[];
 }
+
+// Admin types
+export interface AdminAnalytics {
+  total_users: number;
+  total_teams: number;
+  total_submissions: number;
+  accepted_submissions: number;
+  rejected_submissions: number;
+  jobs_in_queue: number;
+}
+
+export interface SubmissionBucket {
+  hour: string;
+  total: number;
+  accepted: number;
+  rejected: number;
+}
+
+export interface SubmissionsOverTimeResponse {
+  buckets: SubmissionBucket[];
+}
+
+export interface AdminTeamEntry {
+  id: string;
+  name: string;
+  best_score: number;
+  submissions_count: number;
+  github_repo_link: string | null;
+  member_count: number;
+  created_at: string;
+}

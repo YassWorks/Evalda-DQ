@@ -12,7 +12,7 @@ from supabase import acreate_client
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from app.src.auth.limiter import limiter
-from app.src.routers import submissions, verdict, leaderboard
+from app.src.routers import admin, submissions, verdict, leaderboard
 from app.src.settings.settings import settings
 from app.utils.data import download_validation_data, download_team_data
 from app.utils.janitor import background_janitor_loop
@@ -130,3 +130,4 @@ app.add_middleware(
 app.include_router(submissions.router)
 app.include_router(verdict.router)
 app.include_router(leaderboard.router)
+app.include_router(admin.router)
