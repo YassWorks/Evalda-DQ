@@ -31,7 +31,7 @@ def download_validation_data():
 
 def download_team_data(path: str = "/app/data"):
     """Download team data from a remote source and save it to the local filesystem."""
-    url = "https://drive.google.com/uc?export=download&id=1b49Wd2zYsGF63BhsyZQGMrBpmjnHcgBC"
+    url = "https://drive.google.com/uc?export=download&id=1H6CJIiQG3DpQKlWAz4Apt6n4tBCa8e3h"
     response = requests.get(url)
     if response.status_code == 200:
         with open(path + "/teams.json", "wb") as f:
