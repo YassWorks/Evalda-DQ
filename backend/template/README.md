@@ -93,7 +93,7 @@ score = macro_f1 × size_penalty × duration_penalty
 where:
   macro_f1         = (1/N) Σ F1_i   (unweighted average over all N classes)
   size_penalty     = max(0.5, 1 − model_size_mb / 200)
-  duration_penalty = max(0.5, 1 − predict_seconds / 1)
+  duration_penalty = max(0.5, 1 − predict_seconds / 10)
 ```
 
 ### Macro F1-Score
@@ -106,7 +106,7 @@ Penalizes large model files. A 0 MB model scores 1.0 (no penalty); a 100 MB mode
 
 ### Latency Penalty
 
-Penalizes slow `predict()` calls. 0 s → 1.0; 0.5 s → 0.5. Floors at 0.5. Only `predict()` is timed — `preprocess()` and `load_model()` run before the clock starts.
+Penalizes slow `predict()` calls. 0 s → 1.0; 5 s → 0.5. Floors at 0.5. Only `predict()` is timed — `preprocess()` and `load_model()` run before the clock starts.
 
 > **Tip:** Don't just chase F1. A lightweight, fast model with slightly lower F1 can outscore a bloated one.
 

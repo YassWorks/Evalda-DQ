@@ -61,7 +61,7 @@ def score_submission(job_dir: str, valid_csv_path: str) -> dict:
 
     # --- final score with size & latency penalties ---
     size_penalty = max(0.5, 1 - size / 200)
-    duration_penalty = max(0.5, 1 - latency / 1)
+    duration_penalty = max(0.5, 1 - latency / 10)
     final_score = round(macro_f1 * size_penalty * duration_penalty, 6)
 
     return {
