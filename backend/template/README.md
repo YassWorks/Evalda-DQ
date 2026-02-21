@@ -107,12 +107,12 @@ $$ \text{Macro F1} = \frac{1}{N} \sum\_{i=1}^{N} 2 \times \frac{\text{Precision}
 
 ## Submission File
 
-For each `User_ID` in the test set, you must predict the exact string value for the `Purchased_Coverage_Bundle` variable. The file should contain a header and have the following format:
+For each `User_ID` in the test set, you must predict the exact value for the `Purchased_Coverage_Bundle` variable. The file should contain a header and have the following format:
 
 ```
 User_ID,Purchased_Coverage_Bundle
-USR_095512,Premium_Health_Life
-USR_095513,Auto_Liability_Basic
-USR_095514,Family_Comprehensive
+USR_095512,1
+USR_095513,2
+USR_095514,3
 etc.
 ```
