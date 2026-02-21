@@ -26,30 +26,38 @@ async def stream_verdict(
     """
     Streams real-time verdict updates.
     Includes Rate Limiting and Concurrency Control.
+
+    Flow: accept → authenticate → rate-limit → acquire slot → stream.
+    The slot is only released in `finally` when it was actually acquired.
     """
-    # authenticate first
-    user = await authenticate_websocket(websocket, db)
+    await websocket.accept()
 
-    if not user:
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
+    slot_acquired = False
+    user_id = None
 
-    user_id = user.id
-
-    # apply rate limiting
-    if not await ws_guard.check_rate_limit(user_id):
-        logger.warning(f"WS Rate limit exceeded for user {user_id}")
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-
-    if not await ws_guard.acquire_connection_slot(user_id):
-        logger.warning(f"WS Concurrency limit exceeded for user {user_id}")
-        await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
-        return
-
-    # accept and stream
     try:
-        await websocket.accept()
+        # authenticate after accept so we can close cleanly on failure
+        user = await authenticate_websocket(websocket, db)
+
+        if not user:
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+        user_id = user.id
+
+        # apply rate limiting
+        if not await ws_guard.check_rate_limit(user_id):
+            logger.warning(f"WS Rate limit exceeded for user {user_id}")
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+        if not await ws_guard.acquire_connection_slot(user_id):
+            logger.warning(f"WS Concurrency limit exceeded for user {user_id}")
+            await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
+            return
+
+        slot_acquired = True
+
         await stream_service.get_verdict_streaming(
             websocket=websocket,
             submission_id=submission_id,
@@ -59,5 +67,6 @@ async def stream_verdict(
     except Exception as e:
         logger.error(f"WebSocket Router Error: {e}")
     finally:
-        await ws_guard.release_connection_slot(user_id)
-        logger.debug(f"WS Connection slot released for {user_id}")
+        if slot_acquired and user_id:
+            await ws_guard.release_connection_slot(user_id)
+            logger.debug(f"WS Connection slot released for {user_id}")
