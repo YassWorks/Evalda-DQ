@@ -14,7 +14,7 @@ def _fail(reason: str):
     sys.exit(1)
 
 
-def get_model_size() -> float:
+def get_model_size_8e23tAf() -> float:
     """Get model size in MB."""
     try:
         root = Path.cwd()
@@ -28,7 +28,7 @@ def get_model_size() -> float:
         _fail("Failed to get model size.")
 
 
-def run():
+def run4r_8723():
     # --- import user code ---
     try:
         from solution import preprocess, load_model, predict
@@ -57,7 +57,7 @@ def run():
     except Exception as exc:
         _fail(f"load_model() raised an error: {exc}")
 
-    size = get_model_size()
+    size = get_model_size_8e23tAf()
 
     # --- predict ---
     try:
@@ -82,7 +82,7 @@ def run():
 
 if __name__ == "__main__":
     try:
-        run()
+        run4r_8723()
     except SystemExit:
         raise
     except Exception:
