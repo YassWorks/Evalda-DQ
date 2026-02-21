@@ -1,0 +1,19 @@
+\contentsline {section}{\numberline {1}Hackathon Overview}{2}{section.1}%
+\contentsline {section}{\numberline {2}The Problem}{2}{section.2}%
+\contentsline {section}{\numberline {3}Data Definitions}{2}{section.3}%
+\contentsline {section}{\numberline {4}Evaluation \& Scoring}{4}{section.4}%
+\contentsline {subsection}{\numberline {4.1}Evaluation Metric}{4}{subsection.4.1}%
+\contentsline {subsection}{\numberline {4.2}Final Score Calculation}{4}{subsection.4.2}%
+\contentsline {section}{\numberline {5}Submission Format}{4}{section.5}%
+\contentsline {subsection}{\numberline {5.1}\texttt {solution.py} --- Required Interface}{5}{subsection.5.1}%
+\contentsline {subsection}{\numberline {5.2}Model File}{5}{subsection.5.2}%
+\contentsline {subsection}{\numberline {5.3}\texttt {requirements.txt}}{5}{subsection.5.3}%
+\contentsline {section}{\numberline {6}Constraints \& Resource Limits}{5}{section.6}%
+\contentsline {subsection}{\numberline {6.1}Pre-installed Packages}{6}{subsection.6.1}%
+\contentsline {section}{\numberline {7}Security Rules}{6}{section.7}%
+\contentsline {section}{\numberline {8}Deliverables}{6}{section.8}%
+\contentsline {subsection}{\numberline {8.1}Phase I: Model Development (7 Hours)}{6}{subsection.8.1}%
+\contentsline {subsection}{\numberline {8.2}Phase II: Productization \& Deployment (3 Hours)}{7}{subsection.8.2}%
+\contentsline {section}{\numberline {9}Scoring Criteria}{7}{section.9}%
+\contentsline {section}{\numberline {10}Leaderboard}{8}{section.10}%
+\contentsline {section}{\numberline {11}How the Judge Works}{8}{section.11}%
