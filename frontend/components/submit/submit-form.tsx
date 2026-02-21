@@ -11,7 +11,8 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import { submitSolution, getSubmissionsRemaining } from "@/lib/actions/submit";
+import { getSubmissionsRemaining } from "@/lib/actions/submit";
+import { submitSolutionDirect } from "@/lib/api/submit-upload";
 import { useVerdictStream } from "@/hooks/use-verdict-stream";
 import { createClient } from "@/lib/supabase/client";
 import { FileUploadZone } from "./file-upload-zone";
@@ -46,9 +47,11 @@ export function SubmitForm() {
 
   const submission = useMutation({
     mutationFn: async (selectedFile: File) => {
-      const formData = new FormData();
-      formData.append("file", selectedFile);
-      return submitSolution(formData);
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error("Not authenticated");
+      return submitSolutionDirect(selectedFile, token);
     },
     onSuccess: async (data) => {
       toast.success("Submission uploaded successfully");
