@@ -142,11 +142,20 @@ Every `User_ID` from the test set must be present. The `Purchased_Coverage_Bundl
 
 The evaluation container already has these installed — you don't need to list them in `requirements.txt`:
 
-- numpy 1.26.4, scipy 1.11.4, pandas 2.1.4
-- scikit-learn 1.3.2, xgboost 2.0.3, lightgbm 4.6.0, catboost 1.2.3
-- torch 2.6.0 (CPU), torchvision 0.21.0, torchaudio 2.6.0
-- tensorflow 2.14.0
-- joblib 1.3.2
+| Package      | Version     |
+| :----------- | :---------- |
+| numpy        | 1.26.4      |
+| scipy        | 1.11.4      |
+| pandas       | 2.1.4       |
+| scikit-learn | 1.3.2       |
+| xgboost      | 2.0.3       |
+| lightgbm     | 4.6.0       |
+| catboost     | 1.2.3       |
+| torch        | 2.6.0 (CPU) |
+| torchvision  | 0.21.0      |
+| torchaudio   | 2.6.0       |
+| tensorflow   | 2.14.0      |
+| joblib       | 1.3.2       |
 
 You **can** add extra packages via `requirements.txt`. You **cannot** override pre-installed versions.
 
