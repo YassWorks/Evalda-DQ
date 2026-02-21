@@ -15,13 +15,21 @@ def try_extract_user_id(request: Request) -> Optional[str]:
     """
     Best-effort extraction of the user ID (sub) from the Authorization header.
     Returns None silently when there is no valid header (public visitor).
+
+    The token signature is verified so that an attacker cannot spoof another
+    user's identity for leaderboard personalisation or any other purpose.
     """
+    from app.src.settings.settings import settings
+
     authorization = request.headers.get("Authorization")
     if not authorization:
         return None
     try:
+        secret = settings.SUPABASE_JWT_SECRET
+        if not secret:
+            return None
         token = authorization.split(" ")[1]
-        payload = jwt.decode(token, options={"verify_signature": False})
+        payload = jwt.decode(token, secret, algorithms=["HS256"])
         return payload.get("sub")
     except Exception:
         return None
