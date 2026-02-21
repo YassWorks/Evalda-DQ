@@ -2,7 +2,7 @@ import { Download, FileText, Box, BookOpen } from "lucide-react";
 import Link from "next/link";
 
 const DATASET_DOWNLOAD_URL =
-  "https://drive.google.com/uc?export=download&id=1i2s3AkYox7NgXoh6OekK3FP_AVKAVIQw";
+  "https://drive.google.com/uc?export=download&id=1Aqcobp2L8iLBQWKpqQNUfGgKG0bNKDDi";
 
 const DATASET_SIZE = "~1.6 MB";
 
