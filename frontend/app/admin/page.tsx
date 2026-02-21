@@ -1,7 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
-import { AdminUsersPanel } from "@/components/admin/admin-users-panel";
-import { AdminTeamsPanel } from "@/components/admin/admin-teams-panel";
+import { AdminDashboard } from "@/components/admin/admin-dashboard";
 import { AdminPageSkeleton } from "@/components/admin/admin-page-skeleton";
 import { Suspense } from "react";
 
@@ -27,18 +26,14 @@ async function AdminContent() {
   }
 
   return (
-    <div className="flex-1 w-full flex flex-col gap-8 py-8">
+    <div className="flex-1 w-full flex flex-col gap-6 py-8">
       <div className="space-y-2">
         <h1 className="text-3xl font-bold tracking-tight">Admin Dashboard</h1>
         <p className="text-muted-foreground">
-          Manage users and teams across the platform
+          Real-time competition monitoring and management
         </p>
       </div>
-
-      <div className="flex flex-col gap-6">
-        <AdminUsersPanel />
-        <AdminTeamsPanel />
-      </div>
+      <AdminDashboard />
     </div>
   );
 }
