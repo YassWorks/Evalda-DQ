@@ -14,6 +14,7 @@
 
 def preprocess(df):
     # Implement any preprocessing steps required for your model here.
+    # Return a Pandas DataFrame of the data
     return df
 
 
@@ -40,6 +41,16 @@ def predict(df, model):
     #
     # --- Example ---
     # predictions = model.predict(df)
+    # Your function must return the predictions as a Pandas DataFrame in
+    # the following format:
+    #
+    # User_ID,Purchased_Coverage_Bundle
+    # USR_060868,7
+    # USR_060869,7
+    # USR_060870,7
+    # USR_060871,7
+    # USR_060872,7
+    # ...
 
     # ------------------ END PREDICTION LOGIC ------------------
     return predictions

@@ -9,3 +9,5 @@ python-multipart==0.0.22
 websockets==13.1
 slowapi==0.1.9
 pyjwt==2.11.0
+scikit-learn==1.8.0
+pandas==3.0.1
