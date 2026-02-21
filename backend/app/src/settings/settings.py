@@ -7,6 +7,7 @@ class Settings:
 
     SUPABASE_URL: str = os.getenv("SUPABASE_URL")
     SUPABASE_KEY: str = os.getenv("SUPABASE_KEY")
+    SUPABASE_JWT_SECRET: str = os.getenv("SUPABASE_JWT_SECRET", "")
 
     ADMIN_EMAIL: str = os.getenv("ADMIN_EMAIL")
     ADMIN_PASSWORD: str = os.getenv("ADMIN_PASSWORD")
