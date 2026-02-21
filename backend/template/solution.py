@@ -15,6 +15,10 @@
 def preprocess(df):
     # Implement any preprocessing steps required for your model here.
     # Return a Pandas DataFrame of the data
+    #
+    # Note: Don't drop the 'User_ID' column here.
+    # It will be used in the predict function to return the final predictions.
+
     return df
 
 
@@ -57,3 +61,44 @@ def predict(df, model):
 
     # ------------------ END PREDICTION LOGIC ------------------
     return predictions
+
+
+# ----------------------------------------------------------------
+# Your code will be called in the following way:
+# Note that we will not be using the function defined below.
+# ----------------------------------------------------------------
+
+
+def run(df) -> tuple[float, float, float]:
+    from time import time
+
+    # Load the processed data:
+    df_processed = preprocess(df)
+
+    # Load the model:
+    model = load_model()
+    size = get_model_size(model)
+
+    # Get the predictions and time taken:
+    start = time.perf_counter()
+    predictions = predict(
+        df_processed, model
+    )  # NOTE: Don't call the `preprocess` function here.
+
+    duration = time.perf_counter() - start
+    accuracy = get_model_accuracy(predictions)
+
+    return size, accuracy, duration
+
+
+# ----------------------------------------------------------------
+# Helper functions you should not disturb yourself with.
+# ----------------------------------------------------------------
+
+
+def get_model_size(model):
+    pass
+
+
+def get_model_accuracy(predictions):
+    pass
