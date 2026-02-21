@@ -1,3 +1,11 @@
+import sys
+import requests
+from app.utils.logger import get_logger
+
+
+logger = get_logger(__name__)
+
+
 def download_validation_data():
     """Download validation data from a remote source and save it to the local filesystem."""
     path_features = "/mnt/features_data"
@@ -20,4 +28,13 @@ def download_validation_data():
 
 def download_team_data(path: str = "/app/data"):
     """Download team data from a remote source and save it to the local filesystem."""
-    pass
+    url = "https://drive.google.com/uc?export=download&id=18AWaezMaE1547IKaLpXSX0iOjg2m5PjB"
+    response = requests.get(url)
+    if response.status_code == 200:
+        with open(path + "/teams.json", "wb") as f:
+            f.write(response.content)
+    else:
+        logger.error(
+            f"Failed to download team data. Status code: {response.status_code}"
+        )
+        sys.exit(1)

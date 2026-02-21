@@ -7,6 +7,13 @@ from supabase import AsyncClient
 
 logger = get_logger(__name__)
 
+# from worker/tasks.py ("accepted", "rejected").
+TERMINAL_STATUSES = frozenset({"accepted", "rejected"})
+
+# if no message arrives for this many consecutive heartbeat cycles,
+# assume the worker crashed and close the connection.
+MAX_IDLE_HEARTBEATS = 120
+
 
 class StreamService:
     def __init__(self, redis: aioredis.Redis, db: AsyncClient):
@@ -60,6 +67,7 @@ class StreamService:
         logger.info(f"User {user.id} starting stream for {submission_id}")
 
         stream_key = f"verdict_stream:{submission_id}"
+        idle_cycles = 0
 
         try:
             while True:
@@ -69,8 +77,19 @@ class StreamService:
                 )
 
                 if not response:
+                    idle_cycles += 1
+                    if idle_cycles >= MAX_IDLE_HEARTBEATS:
+                        logger.warning(
+                            f"Stream {submission_id} timed out after "
+                            f"{MAX_IDLE_HEARTBEATS} idle cycles. Closing."
+                        )
+                        await websocket.close(code=1011, reason="Stream timed out")
+                        return
                     await websocket.send_json({"type": "heartbeat"})
                     continue
+
+                # reset idle counter when we receive data
+                idle_cycles = 0
 
                 for _, messages in response:
                     for message_id, payload in messages:
@@ -80,7 +99,7 @@ class StreamService:
                         # update cursor
                         last_id = message_id
 
-                        if payload.get("status") in ["completed", "failed", "error"]:
+                        if payload.get("status") in TERMINAL_STATUSES:
                             logger.info(f"Stream {submission_id} finished.")
                             await websocket.close()
                             return
