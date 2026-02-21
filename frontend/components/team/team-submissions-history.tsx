@@ -117,7 +117,7 @@ export function TeamSubmissionsHistory() {
                     <TableHead>Date</TableHead>
                     <TableHead>Status</TableHead>
                     <TableHead className="text-right">Score</TableHead>
-                    <TableHead className="text-right">Accuracy</TableHead>
+                    <TableHead className="text-right">Macro F1</TableHead>
                     <TableHead className="text-right">Latency</TableHead>
                     <TableHead className="text-right">Size</TableHead>
                   </TableRow>

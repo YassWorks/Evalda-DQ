@@ -1,110 +1,72 @@
-import csv
 import json
 from pathlib import Path
-from typing import Any
+
+import pandas as pd
+from sklearn.metrics import f1_score
 
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
 
-def _read_labels(valid_csv_path: str) -> list[Any]:
-    """Read the 'label' column from valid.csv."""
-    labels: list[Any] = []
-    with open(valid_csv_path, "r", newline="") as f:
-        reader = csv.DictReader(f)
-        if "label" not in (reader.fieldnames or []):
-            raise ValueError(f"valid.csv has no 'label' column")
-        for row in reader:
-            val = row["label"]
-            try:
-                val = int(val)
-            except (ValueError, TypeError):
-                try:
-                    val = float(val)
-                except (ValueError, TypeError):
-                    pass
-            labels.append(val)
-    return labels
-
-
-def _coerce_prediction(val: Any) -> Any:
-    """Coerce a prediction value to int/float for fair comparison."""
-    if isinstance(val, (int, float)):
-        try:
-            if float(val) == int(val):
-                return int(val)
-        except (ValueError, OverflowError):
-            pass
-        return val
-    if isinstance(val, str):
-        try:
-            return int(val)
-        except ValueError:
-            try:
-                return float(val)
-            except ValueError:
-                return val
-    return val
-
-
-def compute_accuracy(predictions: list[Any], labels: list[Any]) -> float:
-    """Compute accuracy as the fraction of correct predictions."""
-    if not predictions or not labels:
-        return 0.0
-    correct = sum(_coerce_prediction(p) == l for p, l in zip(predictions, labels))
-    return correct / len(labels)
-
-
-def calculate_score(accuracy: float, size: float, duration: float) -> float:
-    """Calculate a score based on accuracy, model size, and prediction duration."""
-    size_penalty = max(0.5, 1 - size / 100)
-    duration_penalty = max(0.5, 1 - duration / 10)
-    return round(accuracy * size_penalty * duration_penalty, 6)
-
-
 def score_submission(job_dir: str, valid_csv_path: str) -> dict:
     """Score a submission by comparing runner predictions against ground truth.
 
     Args:
-        job_dir: Path to the job's sandbox directory (contains predictions.json, and a metadata file).
-        valid_csv_path: Path to the ground-truth valid.csv (with 'label' column).
+        job_dir: Path to the job's sandbox directory (contains predictions.csv
+                 and a metadata JSON file).
+        valid_csv_path: Path to the ground-truth labels CSV
+                        (with ``User_ID`` and ``Purchased_Coverage_Bundle`` columns).
 
     Returns:
         Verdict dict: {size, accuracy, latency, final_score}.
     """
     job_path = Path(job_dir)
 
-    predictions_path = job_path / "predictions.json"
+    predictions_path = job_path / "predictions.csv"
     meta_path = job_path / "x9f_7KqL2vR8mTz.json"
 
     if not predictions_path.exists():
-        raise FileNotFoundError(f"predictions.json not found in {job_dir}")
+        raise FileNotFoundError(f"predictions.csv not found in {job_dir}")
     if not meta_path.exists():
         raise FileNotFoundError(f"metadata file not found in {job_dir}")
 
-    with open(predictions_path, "r") as f:
-        predictions = json.load(f)
+    # --- read metadata ---
     with open(meta_path, "r") as f:
         meta = json.load(f)
 
     size = meta.get("size", 0.0)
     latency = meta.get("latency", 0.0)
 
-    labels = _read_labels(valid_csv_path)
+    # --- read labels and predictions ---
+    labels_df = pd.read_csv(valid_csv_path)
+    preds_df = pd.read_csv(predictions_path)
 
-    if len(predictions) != len(labels):
-        logger.error(
-            f"Prediction count ({len(predictions)}) != label count ({len(labels)})"
+    # Validate that all label User_IDs are present in predictions
+    missing_ids = set(labels_df["User_ID"]) - set(preds_df["User_ID"])
+    if missing_ids:
+        raise ValueError(
+            f"Predictions are missing {len(missing_ids)} User_ID(s) "
+            f"that are present in labels: {sorted(missing_ids)[:10]}..."
         )
-        raise ValueError("Number of predictions does not match number of labels")
 
-    accuracy = compute_accuracy(predictions, labels)
-    final_score = calculate_score(accuracy, size, latency)
+    # Join on User_ID so rows are properly aligned
+    merged = labels_df.merge(preds_df, on="User_ID", suffixes=("_true", "_pred"))
+
+    y_true = merged["Purchased_Coverage_Bundle_true"]
+    y_pred = merged["Purchased_Coverage_Bundle_pred"]
+
+    # --- Macro F1 score ---
+    macro_f1 = f1_score(y_true, y_pred, average="macro")
+
+    # --- final score with size & latency penalties ---
+    size_penalty = max(0.5, 1 - size / 200)
+    duration_penalty = max(0.5, 1 - latency / 1)
+    final_score = round(macro_f1 * size_penalty * duration_penalty, 6)
 
     return {
         "size": round(size, 4),
-        "accuracy": round(accuracy, 6),
+        "accuracy": round(macro_f1, 6),
         "latency": round(latency, 6),
         "final_score": final_score,
     }

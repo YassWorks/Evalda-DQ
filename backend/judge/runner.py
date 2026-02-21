@@ -4,8 +4,10 @@ import time
 import traceback
 from pathlib import Path
 
+import pandas as pd
+
 FEATURES_PATH = "/features/features.csv"
-PREDICTIONS_PATH = "/sandbox/predictions.json"
+PREDICTIONS_PATH = "/sandbox/predictions.csv"
 META_PATH = "/sandbox/x9f_7KqL2vR8mTz.json"
 
 
@@ -37,8 +39,6 @@ def run4r_8723():
 
     # --- load features ---
     try:
-        import pandas as pd
-
         df = pd.read_csv(FEATURES_PATH)
     except FileNotFoundError:
         _fail(f"Features file not found at {FEATURES_PATH}")
@@ -69,11 +69,13 @@ def run4r_8723():
 
     # --- write outputs to files ---
     try:
-        pred_list = list(predictions) if predictions is not None else []
-        with open(PREDICTIONS_PATH, "w") as f:
-            json.dump(pred_list, f)
+        if not isinstance(predictions, pd.DataFrame):
+            _fail("predict() must return a pandas DataFrame")
+        predictions.to_csv(PREDICTIONS_PATH, index=False)
         with open(META_PATH, "w") as f:
             json.dump({"size": round(size, 4), "latency": round(duration, 6)}, f)
+    except SystemExit:
+        raise
     except Exception as exc:
         _fail(f"Failed to write output files: {exc}")
 

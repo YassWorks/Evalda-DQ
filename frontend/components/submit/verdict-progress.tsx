@@ -15,7 +15,7 @@ interface VerdictProgressProps {
 
 const METRICS: { key: keyof VerdictUpdate; label: string }[] = [
   { key: "size", label: "Size" },
-  { key: "accuracy", label: "Accuracy" },
+  { key: "accuracy", label: "Macro F1" },
   { key: "latency", label: "Latency" },
   { key: "final_score", label: "Score" },
 ];
