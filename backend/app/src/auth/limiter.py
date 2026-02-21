@@ -93,6 +93,7 @@ def _decode_and_verify(token: str) -> dict:
             public_key,
             algorithms=[alg],
             options={"require": ["sub"]},
+            audience="authenticated",
         )
 
     # --- Legacy HS256 via shared secret ---
@@ -106,6 +107,7 @@ def _decode_and_verify(token: str) -> dict:
         secret,
         algorithms=["HS256"],
         options={"require": ["sub"]},
+        audience="authenticated",
     )
 
 
