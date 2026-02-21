@@ -19,17 +19,14 @@ def try_extract_user_id(request: Request) -> Optional[str]:
     The token signature is verified so that an attacker cannot spoof another
     user's identity for leaderboard personalisation or any other purpose.
     """
-    from app.src.settings.settings import settings
+    from app.src.auth.limiter import _decode_and_verify
 
     authorization = request.headers.get("Authorization")
     if not authorization:
         return None
     try:
-        secret = settings.SUPABASE_JWT_SECRET
-        if not secret:
-            return None
         token = authorization.split(" ")[1]
-        payload = jwt.decode(token, secret, algorithms=["HS256"])
+        payload = _decode_and_verify(token)
         return payload.get("sub")
     except Exception:
         return None
