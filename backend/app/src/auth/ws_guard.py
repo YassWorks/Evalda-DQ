@@ -47,6 +47,9 @@ class WebSocketGuard:
     async def release_connection_slot(self, user_id: str):
         """
         Decrements active connection count on disconnect.
+        Floors at 0 to prevent counter drift from locking users out.
         """
         key = f"ws_active:{user_id}"
-        await self.redis.decr(key)
+        val = await self.redis.decr(key)
+        if val < 0:
+            await self.redis.set(key, 0)
