@@ -11,7 +11,7 @@ const FEATURES = [
     icon: Zap,
     title: "Real-Time Scoring",
     description:
-      "Submit your model and watch the evaluation stream live. Accuracy, size, and latency — scored instantly.",
+      "Submit your model and watch the evaluation stream live. F1, size, and latency \u2014 scored instantly.",
   },
   {
     icon: Shield,

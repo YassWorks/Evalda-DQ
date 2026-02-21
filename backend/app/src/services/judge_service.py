@@ -169,7 +169,7 @@ class JudgeService:
         Execute the untrusted runner inside a locked-down container.
 
         The runner only has access to features (no labels).  It writes
-        predictions.json and a metadata json file to /sandbox/.  Scoring is done
+        predictions.csv and a metadata json file to /sandbox/.  Scoring is done
         separately by the trusted scorer.
         """
         libs_dir = "/sandbox/libs"

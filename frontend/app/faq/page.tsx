@@ -28,7 +28,7 @@ const FAQS = [
   {
     question: "How is the score calculated?",
     answer:
-      "score = accuracy \u00d7 max(0.5, 1 \u2212 model_size_mb / 100) \u00d7 max(0.5, 1 \u2212 predict_duration_s / 10). Accuracy is the fraction of correct predictions. Size and latency penalties floor at 0.5, so they can\u2019t cut your score by more than half. Only your best accepted score appears on the leaderboard.",
+      "score = macro_f1 \u00d7 max(0.5, 1 \u2212 model_size_mb / 200) \u00d7 max(0.5, 1 \u2212 predict_duration_s / 1). Macro F1 is the unweighted average of per-class F1-scores across all 10 bundles. Size and latency penalties floor at 0.5, so they can\u2019t cut your score by more than half. Only your best accepted score appears on the leaderboard.",
   },
   {
     question: "Can I add Python packages not in the base image?",

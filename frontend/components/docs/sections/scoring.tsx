@@ -9,19 +9,19 @@ import { CodeBlock, InlineCode } from "@/components/docs/blocks/code-block";
 
 const METRICS = [
   {
-    metric: "Accuracy",
+    metric: "Macro F1-Score",
     description:
-      "Fraction of predictions that exactly match the ground truth labels.",
+      "The harmonic mean of precision and recall, computed per class and averaged. Treats all 10 insurance bundles equally.",
   },
   {
     metric: "Size Penalty",
     description:
-      "Penalizes large model files. A 0 MB model gets no penalty (1.0), a 50 MB model gets 0.5. Floors at 0.5.",
+      "Penalizes large model files. A 0 MB model gets no penalty (1.0), a 100 MB model gets 0.5. Floors at 0.5.",
   },
   {
     metric: "Latency Penalty",
     description:
-      "Penalizes slow predictions. 0s gets no penalty (1.0), 5s gets 0.5. Floors at 0.5. Only predict() is timed.",
+      "Penalizes slow predictions. 0 s gets no penalty (1.0), 0.5 s gets 0.5. Floors at 0.5. Only predict() is timed.",
   },
   {
     metric: "Final Score",
@@ -35,24 +35,24 @@ export function ScoringSection() {
     <>
       <H2 id="scoring-system">Scoring System</H2>
       <DocsProse>
-        Your final score is a composite of three factors: prediction accuracy,
+        Your final score is a composite of three factors: Macro F1-Score,
         model file size, and inference latency.
       </DocsProse>
 
       <CodeBlock
         language="formula"
-        code={`score = accuracy × size_penalty × duration_penalty
+        code={`score = macro_f1 \u00d7 size_penalty \u00d7 duration_penalty
 
 where:
-  accuracy         = correct_predictions / total_predictions
-  size_penalty     = max(0.5, 1 − model_size_mb / 100)
-  duration_penalty = max(0.5, 1 − predict_duration_seconds / 10)`}
+  macro_f1         = (1/N) \u03a3 F1_i   (averaged over all N classes)
+  size_penalty     = max(0.5, 1 \u2212 model_size_mb / 200)
+  duration_penalty = max(0.5, 1 \u2212 predict_duration_seconds / 1)`}
       />
 
       <DocsProse>
         Both penalties floor at <InlineCode>0.5</InlineCode>, so even a huge or
-        slow model can’t lose more than half its accuracy score. That said, a
-        smaller and faster model <em>will</em> rank higher at equal accuracy.
+        slow model can&apos;t lose more than half its F1 score. That said, a
+        smaller and faster model <em>will</em> rank higher at equal F1.
       </DocsProse>
 
       <H3 id="metrics-explained">Metrics Breakdown</H3>
@@ -74,8 +74,8 @@ where:
       </div>
 
       <Callout variant="tip" title="Optimize all three">
-        Don’t just chase accuracy. A lightweight, fast model with slightly lower
-        accuracy can outscore a bloated one. Balance all three metrics.
+        Don&apos;t just chase F1. A lightweight, fast model with slightly lower
+        F1 can outscore a bloated one. Balance all three metrics.
       </Callout>
 
       <DocsDivider />
