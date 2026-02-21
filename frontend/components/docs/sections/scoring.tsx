@@ -1,4 +1,9 @@
-import { H2, H3, DocsProse, DocsDivider } from "@/components/docs/blocks/headings";
+import {
+  H2,
+  H3,
+  DocsProse,
+  DocsDivider,
+} from "@/components/docs/blocks/headings";
 import { Callout } from "@/components/docs/blocks/callout";
 import { CodeBlock, InlineCode } from "@/components/docs/blocks/code-block";
 
@@ -45,20 +50,25 @@ where:
       />
 
       <DocsProse>
-        Both penalties floor at <InlineCode>0.5</InlineCode>, so even a huge or slow
-        model can’t lose more than half its accuracy score. That said, a smaller
-        and faster model <em>will</em> rank higher at equal accuracy.
+        Both penalties floor at <InlineCode>0.5</InlineCode>, so even a huge or
+        slow model can’t lose more than half its accuracy score. That said, a
+        smaller and faster model <em>will</em> rank higher at equal accuracy.
       </DocsProse>
 
       <H3 id="metrics-explained">Metrics Breakdown</H3>
 
       <div className="grid sm:grid-cols-2 gap-4 my-5">
         {METRICS.map((m) => (
-          <div key={m.metric} className="rounded-lg border bg-card p-4 space-y-1.5">
+          <div
+            key={m.metric}
+            className="rounded-lg border bg-card p-4 space-y-1.5"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-semibold">{m.metric}</span>
             </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">{m.description}</p>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {m.description}
+            </p>
           </div>
         ))}
       </div>

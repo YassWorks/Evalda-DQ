@@ -46,7 +46,7 @@ const FAQS = [
       "The leaderboard is anonymous by design. You can only see your own team\u2019s name \u2014 everyone else appears as a rank and score only.",
   },
   {
-    question: "What happens during the last 2 hours?",
+    question: "What happens during the last hour?",
     answer:
       "The leaderboard freezes. Scores are still recorded and your best submission still counts, but rankings won\u2019t update publicly until the competition ends. Keep submitting.",
   },
