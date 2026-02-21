@@ -1,11 +1,11 @@
-# DataQuest Phase I — Insurance Bundle Prediction
+# DataQuest: Phase I
 
 ## Files
 
-| File | Description |
-| :--- | :---------- |
-| `train.csv` | Training set with features **and** the target column `Purchased_Coverage_Bundle`. |
-| `test.csv` | Test set (features only). The auto-evaluator feeds this to your code. |
+| File          | Description                                                                                  |
+| :------------ | :------------------------------------------------------------------------------------------- |
+| `train.csv`   | Training set with features **and** the target column `Purchased_Coverage_Bundle`.            |
+| `test.csv`    | Test set (features only). The auto-evaluator feeds this to your code.                        |
 | `solution.py` | Template with the three functions you must implement: `preprocess`, `load_model`, `predict`. |
 
 ---
@@ -20,18 +20,18 @@ This is a **multi-class classification** problem with 10 classes.
 
 ## Target Variable Mapping
 
-| ID | Bundle Name |
-| :--- | :--- |
-| **0** | `Auto_Comprehensive` |
+| ID    | Bundle Name            |
+| :---- | :--------------------- |
+| **0** | `Auto_Comprehensive`   |
 | **1** | `Auto_Liability_Basic` |
-| **2** | `Basic_Health` |
+| **2** | `Basic_Health`         |
 | **3** | `Family_Comprehensive` |
 | **4** | `Health_Dental_Vision` |
-| **5** | `Home_Premium` |
-| **6** | `Home_Standard` |
-| **7** | `Premium_Health_Life` |
-| **8** | `Renter_Basic` |
-| **9** | `Renter_Premium` |
+| **5** | `Home_Premium`         |
+| **6** | `Home_Standard`        |
+| **7** | `Premium_Health_Life`  |
+| **8** | `Renter_Basic`         |
+| **9** | `Renter_Premium`       |
 
 ---
 
@@ -116,11 +116,11 @@ Penalizes slow `predict()` calls. 0 s → 1.0; 0.5 s → 0.5. Floors at 0.5. Onl
 
 Your `.zip` must contain exactly **3 files** at the root (no nested folders):
 
-| File | Required | Notes |
-| :--- | :---: | :--- |
-| `solution.py` | ✅ | Must export `preprocess`, `load_model`, `predict`. |
-| `model.*` | ✅ | Exactly one file starting with `model` (e.g. `model.pkl`, `model.pt`). |
-| `requirements.txt` | ✅ | Extra pip packages. Can be empty but must exist. |
+| File               | Required | Notes                                                                  |
+| :----------------- | :------: | :--------------------------------------------------------------------- |
+| `solution.py`      |   yes    | Must export `preprocess`, `load_model`, `predict`.                     |
+| `model.*`          |   yes    | Exactly one file starting with `model` (e.g. `model.pkl`, `model.pt`). |
+| `requirements.txt` |   yes    | Extra pip packages. Can be empty but must exist.                       |
 
 ### What `predict()` must return
 
@@ -142,11 +142,20 @@ Every `User_ID` from the test set must be present. The `Purchased_Coverage_Bundl
 
 The evaluation container already has these installed — you don't need to list them in `requirements.txt`:
 
-- numpy 1.26.4, scipy 1.11.4, pandas 2.1.4
-- scikit-learn 1.3.2, xgboost 2.0.3, lightgbm 4.6.0, catboost 1.2.3
-- torch 2.6.0 (CPU), torchvision 0.21.0, torchaudio 2.6.0
-- tensorflow 2.14.0
-- joblib 1.3.2
+| Package      | Version     |
+| :----------- | :---------- |
+| numpy        | 1.26.4      |
+| scipy        | 1.11.4      |
+| pandas       | 2.1.4       |
+| scikit-learn | 1.3.2       |
+| xgboost      | 2.0.3       |
+| lightgbm     | 4.6.0       |
+| catboost     | 1.2.3       |
+| torch        | 2.6.0 (CPU) |
+| torchvision  | 0.21.0      |
+| torchaudio   | 2.6.0       |
+| tensorflow   | 2.14.0      |
+| joblib       | 1.3.2       |
 
 You **can** add extra packages via `requirements.txt`. You **cannot** override pre-installed versions.
 
@@ -154,12 +163,12 @@ You **can** add extra packages via `requirements.txt`. You **cannot** override p
 
 ## Limits
 
-| Constraint | Value |
-| :--- | :--- |
-| Max upload size | 50 MB |
-| Container memory | 1 GB |
-| Container CPU | 1 core |
-| Execution timeout | 120 s |
-| Submissions per team | 20 |
+| Constraint           | Value  |
+| :------------------- | :----- |
+| Max upload size      | 50 MB  |
+| Container memory     | 1 GB   |
+| Container CPU        | 1 core |
+| Execution timeout    | 120 s  |
+| Submissions per team | 20     |
 
 Good luck!
