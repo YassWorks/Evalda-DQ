@@ -1,11 +1,27 @@
 import json
 from pathlib import Path
 from supabase import AsyncClient
+from postgrest.exceptions import APIError
 from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
 TEAMS_FILE = Path(__file__).resolve().parent.parent.parent / "data" / "teams.json"
+
+
+async def _maybe_single(query):
+    """Execute a .maybe_single() query, returning None on 204 (no rows).
+
+    postgrest-py raises APIError(code='204') instead of returning None
+    when no rows match.  This wrapper normalises that behaviour.
+    """
+    try:
+        response = await query.maybe_single().execute()
+        return response.data if response else None
+    except APIError as exc:
+        if exc.code == "204":
+            return None
+        raise
 
 
 async def seed_teams(db: AsyncClient) -> None:
@@ -35,12 +51,13 @@ async def seed_teams(db: AsyncClient) -> None:
             e.strip().lower() for e in entry.get("members", []) if e.strip()
         ]
 
-        existing = await (
-            db.table("teams").select("id").eq("name", name).maybe_single().execute()
+        existing = await _maybe_single(
+            db.table("teams").select("id").eq("name", name)
         )
 
-        # -- skip existing records --
-        if not (existing and existing.data):
+        if existing:
+            team_id = existing["id"]
+        else:
             # create team (creator_id is NULL until leader signs up)
             result = await (
                 db.table("teams")
@@ -53,14 +70,10 @@ async def seed_teams(db: AsyncClient) -> None:
         all_emails = [(leader_email, True)] + [(e, False) for e in member_emails]
 
         for email, is_leader in all_emails:
-            existing_entry = await (
-                db.table("team_whitelist")
-                .select("email")
-                .eq("email", email)
-                .maybe_single()
-                .execute()
+            existing_entry = await _maybe_single(
+                db.table("team_whitelist").select("email").eq("email", email)
             )
-            if existing_entry and existing_entry.data:
+            if existing_entry:
                 continue
 
             await (
@@ -88,25 +101,17 @@ async def seed_admin(db: AsyncClient) -> None:
         return
 
     # check if exists
-    existing = await (
-        db.table("profiles")
-        .select("id")
-        .eq("email", email)
-        .maybe_single()
-        .execute()
+    existing = await _maybe_single(
+        db.table("profiles").select("id").eq("email", email)
     )
 
-    if existing and existing.data:
+    if existing:
         return
 
-    existing_wl = await (
-        db.table("team_whitelist")
-        .select("email")
-        .eq("email", email.lower())
-        .maybe_single()
-        .execute()
+    existing_wl = await _maybe_single(
+        db.table("team_whitelist").select("email").eq("email", email.lower())
     )
-    if not (existing_wl and existing_wl.data):
+    if not existing_wl:
         await (
             db.table("team_whitelist")
             .insert({"email": email.lower(), "team_id": None, "is_leader": False})

@@ -1,0 +1,496 @@
+\documentclass[11pt, a4paper]{article}
+
+% Packages
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=1in]{geometry}
+\usepackage{titlesec}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{amsmath}
+\usepackage{booktabs}
+\usepackage{fancyhdr}
+\usepackage{tabularx}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\usepackage{fontawesome5}
+\usepackage{multicol}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usepackage{setspace}
+
+\tcbuselibrary{skins, breakable}
+
+% Color definitions
+\definecolor{primary}{RGB}{10, 35, 66}       % Deep Navy
+\definecolor{accent}{RGB}{0, 188, 212}        % Cyan
+\definecolor{accentdark}{RGB}{0, 140, 158}    % Darker Cyan
+\definecolor{secondary}{RGB}{80, 80, 80}      % Dark Gray
+\definecolor{codebg}{RGB}{240, 245, 250}
+\definecolor{warnbg}{RGB}{255, 248, 230}
+\definecolor{warnborder}{RGB}{230, 170, 0}
+\definecolor{infobg}{RGB}{232, 245, 253}
+\definecolor{infoborder}{RGB}{0, 140, 200}
+\definecolor{successbg}{RGB}{232, 250, 237}
+\definecolor{successborder}{RGB}{40, 167, 69}
+
+% Hyperlink styling
+\hypersetup{
+    colorlinks=true,
+    linkcolor=accentdark,
+    urlcolor=accentdark,
+}
+
+% tcolorbox styles
+\newtcolorbox{warningbox}{
+    colback=warnbg, colframe=warnborder,
+    boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt,
+    fonttitle=\bfseries, title={\faExclamationTriangle\hspace{6pt}Important}
+}
+
+\newtcolorbox{infobox}{
+    colback=infobg, colframe=infoborder,
+    boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt,
+    fonttitle=\bfseries, title={\faInfoCircle\hspace{6pt}Note}
+}
+
+\newtcolorbox{successbox}{
+    colback=successbg, colframe=successborder,
+    boxrule=0.8pt, arc=3pt, left=10pt, right=10pt, top=8pt, bottom=8pt,
+}
+
+% Code snippet styling
+\lstset{
+    backgroundcolor=\color{codebg},
+    basicstyle=\ttfamily\small,
+    breaklines=true,
+    frame=single,
+    rulecolor=\color{accent!40},
+    keywordstyle=\color{primary}\bfseries,
+    commentstyle=\color{secondary}\itshape,
+    stringstyle=\color{accentdark},
+    showstringspaces=false,
+    xleftmargin=4pt,
+    xrightmargin=4pt,
+    aboveskip=10pt,
+    belowskip=10pt,
+}
+
+% Header and Footer
+\pagestyle{fancy}
+\fancyhf{}
+\lhead{\textcolor{primary}{\textbf{DataQuest Hackathon}}}
+\rhead{\textcolor{accent}{Insurance Recommender System}}
+\cfoot{\textcolor{secondary}{\thepage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\hbox to\headwidth{\color{accent}\leaders\hrule height \headrulewidth\hfill}}
+
+% Section formatting
+\titleformat{\section}
+{\color{primary}\normalfont\Large\bfseries}
+{\textcolor{accent}{\thesection}}{0.8em}{}
+[\vspace{-4pt}{\color{accent}\titlerule[1.2pt]}]
+
+\titleformat{\subsection}
+{\color{primary}\normalfont\large\bfseries}
+{\textcolor{accent}{\thesubsection}}{0.8em}{}
+
+\titleformat{\subsubsection}
+{\color{secondary}\normalfont\normalsize\bfseries}
+{}{0em}{}
+
+\begin{document}
+
+% ===================== TITLE PAGE =====================
+\begin{titlepage}
+\centering
+\vspace*{2cm}
+
+{\color{accent}\rule{\linewidth}{2pt}}
+\vspace{1cm}
+
+{\fontsize{32}{38}\selectfont\textbf{\textcolor{primary}{Hackathon}}\\[6pt]}
+{\fontsize{32}{38}\selectfont\textbf{\textcolor{primary}{Brief Document}}}
+
+\vspace{0.8cm}
+
+{\fontsize{16}{20}\selectfont\textcolor{accentdark}{Intelligent Insurance Bundle Recommendation}}
+
+\vspace{0.6cm}
+{\color{accent}\rule{0.4\linewidth}{1pt}}
+
+\vspace{1.5cm}
+
+{\Large\textcolor{secondary}{Organized by}}
+
+\vspace{0.4cm}
+
+{\fontsize{24}{28}\selectfont\textbf{\textcolor{primary}{DataQuest}}}
+
+\vspace{2cm}
+
+\begin{tcolorbox}[colback=infobg, colframe=accent, boxrule=1pt, arc=5pt, width=0.7\textwidth, halign=center]
+{\large\textcolor{primary}{\textbf{Phase I:} 7 Hours $\cdot$ Model Development}}
+
+\vspace{4pt}
+
+{\large\textcolor{primary}{\textbf{Phase II:} 3 Hours $\cdot$ Productization \& Deployment}}
+\end{tcolorbox}
+
+\vfill
+{\color{accent}\rule{\linewidth}{2pt}}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+% ===================== SECTION 1: OVERVIEW =====================
+\section{Hackathon Overview}
+
+The insurance sector increasingly relies on data-driven decision-making to personalize offers, reduce risk, and improve customer satisfaction. Choosing the right insurance contract remains a complex task for both clients and brokers, involving multiple parameters such as client profiles, characteristics, risk exposure, and budget constraints.
+
+This hackathon challenges participants to design and implement an \textbf{intelligent recommender system} that suggests the most suitable insurance contracts for clients based on their profile data.
+
+Participants will work through a \textbf{two-phase competition}, combining Machine Learning performance with business and deployment readiness. This structure reflects the real-world constraints and operational requirements faced by modern insurance companies.
+
+\begin{successbox}
+\textbf{\textcolor{primary}{Competition Structure:}}
+\begin{itemize}[nosep, leftmargin=1.5em]
+    \item \textbf{Phase I} (7 hours) --- Model development, feature engineering, and leaderboard submissions.
+    \item \textbf{Phase II} (3 hours) --- API development, deployment, technical report, and final pitch.
+\end{itemize}
+\end{successbox}
+
+% ===================== SECTION 2: THE PROBLEM =====================
+\section{The Problem}
+
+Your objective is to build a predictive model that can accurately determine which \texttt{Purchased\_Coverage\_Bundle} a prospective customer will ultimately choose based on data from a global insurance brokerage network.
+
+This is a \textbf{multi-class classification problem} with \textbf{10 classes} (labeled \texttt{0}--\texttt{9}). Participants must analyze the provided training data, identify the underlying behavioral and demographic patterns, and apply their findings to predict the exact insurance bundle for each user in the test set.
+
+\begin{warningbox}
+The dataset is \textbf{highly imbalanced}. Some classes dominate the distribution while others are extremely rare. Your model and evaluation strategy must account for this.
+\end{warningbox}
+
+How you approach data preparation, feature engineering, and model selection is entirely up to you.
+
+% ===================== SECTION 3: DATA =====================
+\section{Data Definitions}
+
+The dataset contains detailed logs of customer profiles, policy preferences, underwriting timelines, and broker interactions.
+
+\begin{itemize}[nosep]
+    \item \textbf{Training set:} 60,868 rows (features + target column).
+    \item \textbf{Test set:} 15,218 rows (features only --- you predict the target).
+\end{itemize}
+
+\subsection*{Identifiers \& Target}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{\texttt{User\_ID}}: Unique identifier for the customer.
+    \item \textbf{\texttt{Purchased\_Coverage\_Bundle}}: \textcolor{accent}{\textbf{[TARGET]}} The final insurance package selected (integer, 10 classes).
+\end{itemize}
+
+\subsection*{Demographics \& Financials}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{\texttt{Adult\_Dependents / Child\_Dependents / Infant\_Dependents}}: Number of individuals covered.
+    \item \textbf{\texttt{Estimated\_Annual\_Income}}: The estimated yearly income of the household.
+    \item \textbf{\texttt{Employment\_Status}}: Working arrangement of the primary applicant.
+    \item \textbf{\texttt{Region\_Code}}: Anonymized geographic location.
+\end{itemize}
+
+\subsection*{Customer History \& Risk Profile}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{\texttt{Existing\_Policyholder}}: If the user already has an active policy.
+    \item \textbf{\texttt{Previous\_Claims\_Filed}}: Number of prior claims.
+    \item \textbf{\texttt{Years\_Without\_Claims}}: Consecutive years without filing a claim.
+    \item \textbf{\texttt{Previous\_Policy\_Duration\_Months}}: Duration of prior insurance policy.
+    \item \textbf{\texttt{Policy\_Cancelled\_Post\_Purchase}}: Whether the user canceled shortly after buying.
+\end{itemize}
+
+\subsection*{Policy Details \& Preferences}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{\texttt{Deductible\_Tier}}: Out-of-pocket deductible level.
+    \item \textbf{\texttt{Payment\_Schedule}}: Premium payment frequency (e.g., Monthly, Annual).
+    \item \textbf{\texttt{Vehicles\_on\_Policy}}: Number of vehicles covered.
+    \item \textbf{\texttt{Custom\_Riders\_Requested}}: Number of special coverage add-ons.
+    \item \textbf{\texttt{Grace\_Period\_Extensions}}: Number of times the payment deadline was extended.
+\end{itemize}
+
+\subsection*{Temporal \& Operational}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{\texttt{Policy\_Start\_Year / Policy\_Start\_Month / Policy\_Start\_Week / Policy\_Start\_Day}}: When the policy began.
+    \item \textbf{\texttt{Days\_Since\_Quote}}: Days between quote issuance and data snapshot.
+    \item \textbf{\texttt{Underwriting\_Processing\_Days}}: Days taken to underwrite the policy.
+    \item \textbf{\texttt{Policy\_Amendments\_Count}}: Number of post-purchase policy amendments.
+\end{itemize}
+
+\subsection*{Broker \& Acquisition}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{\texttt{Broker\_ID}}: Identifier for the servicing broker.
+    \item \textbf{\texttt{Employer\_ID}}: Identifier for the employer (group policies).
+    \item \textbf{\texttt{Broker\_Agency\_Type}}: Type of brokerage agency.
+    \item \textbf{\texttt{Acquisition\_Channel}}: How the customer was acquired.
+\end{itemize}
+
+% ===================== SECTION 4: EVALUATION =====================
+\section{Evaluation \& Scoring}
+
+\subsection{Evaluation Metric}
+Submissions are evaluated using the \textbf{Macro F1-Score}. This metric calculates the F1-Score for each class independently and then takes the unweighted average. It is chosen to evaluate performance \textbf{equally across all insurance bundles}, regardless of how frequently they appear in the data.
+
+$$\text{Macro F1} = \frac{1}{N} \sum_{i=1}^{N} 2 \times \frac{\text{Precision}_i \times \text{Recall}_i}{\text{Precision}_i + \text{Recall}_i}$$
+
+\subsection{Final Score Calculation}
+Your raw Macro F1 is adjusted by two penalty multipliers based on model size and inference latency:
+
+\begin{tcolorbox}[colback=codebg, colframe=accent, boxrule=1pt, arc=4pt]
+$$\boxed{\texttt{final\_score} = \text{Macro F1} \;\times\; \underbrace{\max\!\left(0.5,\; 1 - \frac{\text{size}_{\text{MB}}}{200}\right)}_{\text{Size Penalty}} \;\times\; \underbrace{\max\!\left(0.5,\; 1 - \frac{\text{latency}_{\text{s}}}{10}\right)}_{\text{Latency Penalty}}}$$
+\end{tcolorbox}
+
+\begin{itemize}[itemsep=0.4em]
+    \item \textbf{Size Penalty:} Models up to 200\,MB are penalized linearly; the multiplier floors at 0.5 (i.e., a model $\geq$200\,MB loses at most 50\% of its F1 score).
+    \item \textbf{Latency Penalty:} Inference latency up to 10\,s is penalized linearly; the multiplier floors at 0.5.
+    \item \textbf{Only the \texttt{predict()} function is timed.} Preprocessing and model loading happen before the clock starts.
+\end{itemize}
+
+\begin{infobox}
+A model with perfect F1 (1.0), 50\,MB size, and 1\,s latency would score: $1.0 \times 0.75 \times 0.9 = 0.675$. Keep your models small and fast.
+\end{infobox}
+
+% ===================== SECTION 5: SUBMISSION FORMAT =====================
+\section{Submission Format}
+
+Submissions are uploaded as a \texttt{.zip} file to the judge platform. The ZIP must contain \textbf{exactly 3 files at the root level} (no nested folders):
+
+\begin{tcolorbox}[colback=codebg, colframe=primary!60, boxrule=0.6pt, arc=3pt]
+\begin{lstlisting}
+submission.zip
+|-- solution.py          # Your code (required)
+|-- model.<ext>          # Your trained model (required, exactly one)
+|-- requirements.txt     # Python dependencies (required)
+\end{lstlisting}
+\end{tcolorbox}
+
+\subsection{\texttt{solution.py} --- Required Interface}
+
+Your \texttt{solution.py} must export exactly three functions:
+
+\begin{lstlisting}[language=Python]
+def preprocess(df):        # Returns a pandas DataFrame
+    ...
+
+def load_model():           # Returns your loaded model object
+    ...
+
+def predict(df, model):     # Returns a DataFrame with User_ID
+    ...                     # and Purchased_Coverage_Bundle
+\end{lstlisting}
+
+The \texttt{predict()} function must return a Pandas DataFrame with exactly two columns:
+
+\begin{lstlisting}
+User_ID,Purchased_Coverage_Bundle
+USR_060868,7
+USR_060869,2
+USR_060870,4
+...
+\end{lstlisting}
+
+\begin{warningbox}
+\begin{itemize}[nosep, leftmargin=1.5em]
+    \item All test \texttt{User\_ID}s must be present in your predictions. Missing IDs will cause the submission to fail.
+    \item \texttt{Purchased\_Coverage\_Bundle} values must be integers (0--9).
+    \item Do \textbf{not} drop the \texttt{User\_ID} column in \texttt{preprocess()} --- it is needed in \texttt{predict()}.
+\end{itemize}
+\end{warningbox}
+
+\subsection{Model File}
+\begin{itemize}[itemsep=0.3em]
+    \item Exactly \textbf{one} file named \texttt{model.<ext>}.
+    \item Allowed extensions: \texttt{.joblib}, \texttt{.pkl}, \texttt{.onnx}, \texttt{.h5}, \texttt{.pb}, \texttt{.pt}, \texttt{.pth}, \texttt{.safetensors}, \texttt{.keras}, \texttt{.tflite}, \texttt{.bin}.
+\end{itemize}
+
+\subsection{\texttt{requirements.txt}}
+\begin{itemize}[itemsep=0.3em]
+    \item Plain package specifiers only (e.g., \texttt{pandas==2.1.4}).
+    \item \textbf{Forbidden options:} \texttt{--extra-index-url}, \texttt{--index-url}, \texttt{--find-links}, \texttt{--trusted-host}, and similar pip flags will be rejected.
+    \item Dependencies are installed with \texttt{--only-binary :all:} --- packages that require compilation will fail.
+\end{itemize}
+
+% ===================== SECTION 6: CONSTRAINTS =====================
+\section{Constraints \& Resource Limits}
+
+Models run inside an isolated Docker container with strict resource caps.
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{0.85\textwidth}{@{}l X r@{}}
+\toprule
+\textcolor{primary}{\textbf{Constraint}} & \textbf{Description} & \textbf{Limit} \\
+\midrule
+\faUpload\ Max Upload Size & ZIP file upload limit & \textbf{50 MB} \\
+\faArchive\ Max Uncompressed Size & Total extracted content & \textbf{500 MB} \\
+\faMemory\ Container Memory & RAM available at runtime & \textbf{1 GB} \\
+\faMicrochip\ Container CPU & CPU cores allocated & \textbf{1 core} \\
+\faClock\ Execution Timeout & Total pipeline time & \textbf{120 s} \\
+\faRedo\ Max Submissions & Per team, lifetime & \textbf{20} \\
+\faHourglass\ Rate Limit & Submission cooldown & \textbf{1 / min} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\begin{warningbox}
+\textbf{No network access at runtime.} Your code runs in a fully sandboxed container with no internet connectivity. All model weights, data files, and dependencies must be included in the ZIP.
+\end{warningbox}
+
+\subsection{Pre-installed Packages}
+The following packages are pre-installed in the judge environment and \textbf{cannot be overridden}:
+
+\begin{tcolorbox}[colback=codebg, colframe=accent!50, boxrule=0.5pt, arc=3pt]
+\begin{multicols}{3}
+\begin{itemize}[nosep, leftmargin=1.2em]
+    \item \texttt{numpy 1.26.4}
+    \item \texttt{scipy 1.11.4}
+    \item \texttt{pandas 2.1.4}
+    \item \texttt{scikit-learn 1.3.2}
+    \item \texttt{xgboost 2.0.3}
+    \item \texttt{lightgbm 4.6.0}
+    \item \texttt{catboost 1.2.3}
+    \item \texttt{torch 2.6.0} {\scriptsize(CPU)}
+    \item \texttt{torchvision 0.21.0}
+    \item \texttt{torchaudio 2.6.0}
+    \item \texttt{tensorflow 2.14.0}
+    \item \texttt{joblib 1.3.2}
+    \item \texttt{tqdm 4.66.1}
+    \item \texttt{pyyaml 6.0.1}
+    \item \texttt{cloudpickle 3.0.0}
+\end{itemize}
+\end{multicols}
+\end{tcolorbox}
+
+\begin{infobox}
+The Python version in the judge is \textbf{3.10}. Ensure your code is compatible.
+\end{infobox}
+
+% ===================== SECTION 7: SECURITY =====================
+\section{Security Rules}
+
+Submissions go through automated security validation. Violations cause \textbf{immediate rejection}.
+
+\begin{itemize}[itemsep=0.4em]
+    \item \textbf{Flat structure only} --- no nested directories inside the ZIP.
+    \item \textbf{No symlinks}, hidden files, or encrypted archives.
+    \item \textbf{Allowed file extensions only} --- text files (\texttt{.py}, \texttt{.txt}, \texttt{.json}, \texttt{.md}, \texttt{.csv}) and model files (see Section~5.2).
+    \item \textbf{Zip bomb protection} --- max compression ratio of 100:1 for files $>$1\,KB.
+    \item \textbf{No null bytes} in text files (binary-disguised-as-text is rejected).
+\end{itemize}
+
+% ===================== SECTION 8: DELIVERABLES =====================
+\section{Deliverables}
+
+\subsection{Phase I: Model Development (7 Hours)}
+\emph{Focus: Model Performance and Accuracy}
+
+\begin{itemize}[itemsep=0.4em]
+    \item \textbf{Submission Files:} \texttt{solution.py}, \texttt{model.<ext>}, and \texttt{requirements.txt} packaged as a \texttt{.zip}.
+    \item Submit via the judge platform. Track your rank on the live leaderboard.
+    \item \textbf{Bonus:} Additional points awarded for model explainability (e.g., SHAP, feature importances).
+\end{itemize}
+
+\subsection{Phase II: Productization \& Deployment (3 Hours)}
+\emph{Focus: Engineering, Deployment, and Presentation}
+
+Participants must submit a Git repository, a technical report, and deliver a presentation (including an optional demo).
+
+\subsubsection*{Technical Report Requirements}
+\begin{itemize}[itemsep=0.3em]
+    \item Complete system architecture diagram.
+    \item Explanation of engineered features (Feature Engineering).
+    \item Brief justification of model choice.
+    \item \textbf{Bonus:} EDA notes, diagrams, and documentation of failed attempts.
+\end{itemize}
+
+\subsubsection*{API \& Inference Requirements}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{Minimal API:} Must include at least 2 endpoints.
+    \item \textbf{Interface:} A simple UI for inference.
+    \item \textbf{Bonus (MLOps):} CI/CD pipelines (e.g., GitHub Actions), retraining pipelines, or caching strategies (e.g., Redis, in-memory).
+    \item \textbf{Bonus (Deployment):} Live deployment of the Frontend and API.
+    \item \textbf{Repo Quality:} Clean code, proper structure, and documentation.
+\end{itemize}
+
+% ===================== SECTION 9: SCORING =====================
+\section{Scoring Criteria}
+
+\textbf{Total Score:} 100 Points + 25 Bonus Points
+
+\begin{table}[h]
+\centering
+\renewcommand{\arraystretch}{1.5}
+\begin{tabularx}{\textwidth}{@{}l X r@{}}
+\toprule
+\textcolor{primary}{\textbf{Category}} & \textbf{Details} & \textbf{Points} \\
+\midrule
+\textbf{Model Performance} & \textbf{(Total)} & \textbf{60} \\
+ & Feature Engineering Creativity & 20 \\
+ & Final Score (Macro F1 $\times$ Penalties) $\times$ 10 & 30 \\
+ & Explainability (SHAP, feature importances, etc.) & 10 \\
+\midrule
+\textbf{Technical Report} & Architecture, Feature explanation, Model justification & \textbf{10} \\
+\midrule
+\textbf{Pitch \& Business} & Presentation, Business Value, Demo & \textbf{15} \\
+\midrule
+\textbf{Web Application} & \textbf{(Total)} & \textbf{15} \\
+ & Frontend Implementation & 5 \\
+ & API Implementation & 10 \\
+\midrule
+\textcolor{accent}{\textbf{Bonuses}} & MLOps, Deployment, Repo Quality & \textcolor{accent}{\textbf{+25}} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection*{Judging Criteria Overview}
+\begin{itemize}[itemsep=0.3em]
+    \item \textbf{Code Quality} --- clean, readable, well-structured code.
+    \item \textbf{Innovation \& Creativity} --- novel approaches to feature engineering and modeling.
+    \item \textbf{Adherence to Constraints} --- respecting resource limits and submission format.
+\end{itemize}
+
+% ===================== SECTION 10: LEADERBOARD =====================
+\section{Leaderboard}
+
+\begin{itemize}[itemsep=0.4em]
+    \item The leaderboard ranks teams by their \textbf{best final score} (highest across all submissions).
+    \item Team names are \textbf{anonymized} to other participants --- you can only see your own team name.
+    \item A \textbf{blind period} activates during the final hour of the competition. During this window, the leaderboard freezes --- scores are still recorded but rankings are no longer updated publicly.
+    \item The leaderboard is rate-limited to \textbf{10 requests/minute}.
+\end{itemize}
+
+% ===================== SECTION 11: JUDGE PIPELINE =====================
+\section{How the Judge Works}
+
+Understanding the judge pipeline helps you avoid common submission failures.
+
+\begin{enumerate}[itemsep=0.5em]
+    \item \textbf{Upload \& Security Check} --- Your ZIP is validated for structure, extensions, symlinks, and zip bombs in an isolated sandbox.
+    \item \textbf{Extraction \& Sanitization} --- The ZIP is extracted; \texttt{requirements.txt} is scanned for forbidden pip options.
+    \item \textbf{Build} --- Dependencies from \texttt{requirements.txt} are installed via \texttt{uv pip install --only-binary :all:}. This step has network access.
+    \item \textbf{Run} --- Your \texttt{solution.py} is executed in a \textbf{network-isolated} container. The runner calls \texttt{preprocess()}, then \texttt{load\_model()}, then starts the timer and calls \texttt{predict()}. Outputs are written to \texttt{predictions.csv}.
+    \item \textbf{Score} --- Your predictions are compared against ground truth using Macro F1, then adjusted by size and latency penalties.
+\end{enumerate}
+
+\begin{infobox}
+If any step fails, the submission is marked as failed with an error message visible on the platform. You do \textbf{not} lose a submission attempt on security check failures.
+\end{infobox}
+
+\vfill
+\begin{center}
+{\color{accent}\rule{0.5\linewidth}{1.5pt}}
+
+\vspace{8pt}
+{\large\textcolor{primary}{\textbf{Good luck, and may the best model win!}}}
+\end{center}
+
+\end{document}
