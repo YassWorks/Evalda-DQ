@@ -21,7 +21,7 @@ const METRICS = [
   {
     metric: "Latency Penalty",
     description:
-      "Penalizes slow predictions. 0 s gets no penalty (1.0), 0.5 s gets 0.5. Floors at 0.5. Only predict() is timed.",
+      "Penalizes slow predictions. 0 s gets no penalty (1.0), 5 s gets 0.5. Floors at 0.5. Only predict() is timed.",
   },
   {
     metric: "Final Score",
@@ -46,7 +46,7 @@ export function ScoringSection() {
 where:
   macro_f1         = (1/N) \u03a3 F1_i   (averaged over all N classes)
   size_penalty     = max(0.5, 1 \u2212 model_size_mb / 200)
-  duration_penalty = max(0.5, 1 \u2212 predict_duration_seconds / 1)`}
+  duration_penalty = max(0.5, 1 \u2212 predict_duration_seconds / 10)`}
       />
 
       <DocsProse>
