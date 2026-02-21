@@ -38,7 +38,7 @@ services:
     container_name: dq-backend
     build:
       context: .
-    command: uvicorn main:app --host 0.0.0.0 --port 8000 --workers 4 --ws websockets
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --ws websockets
     group_add:
       - "${DOCKER_GID:-0}"
     env_file:
