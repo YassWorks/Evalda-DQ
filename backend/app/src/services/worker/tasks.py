@@ -86,7 +86,7 @@ def process_submission(self, job_id: str):
 
         # ------------------------------------------------------------------
         # Phase A -- Extractor (secure unzip + requirements.txt check)
-        
+
         logger.info(f"[{job_id}] Starting Extractor phase.")
         requirements_txt = judge_service.run_extractor(job_id)
         logger.info(f"[{job_id}] Extractor passed. Requirements:\n{requirements_txt}")
@@ -97,7 +97,7 @@ def process_submission(self, job_id: str):
 
         # ------------------------------------------------------------------
         # Phase B -- Builder (install deps with uv)
-        
+
         logger.info(f"[{job_id}] Starting Builder phase.")
         judge_service.run_builder(job_id)
 
@@ -133,7 +133,7 @@ def process_submission(self, job_id: str):
 
         # update the submission count for the team
         logger.info(f"[{job_id}] Updating team submission count.")
-        
+
         team_id = (
             db.table("submissions")
             .select("team_id")
@@ -186,7 +186,18 @@ def process_submission(self, job_id: str):
                 f"[{job_id}] Failed to update DB status to 'rejected'.", exc_info=True
             )
 
-        _stream_update(stream_key, "rejected", "Submission processing failed.", "0")
+        message = ""
+        match exc.phase:
+            case "Extractor":
+                message = "Submission rejected during extraction. Check your zip file and requirements.txt. This is often caused by invalid requirements.txt syntax."
+            case "Builder":
+                message = "Submission rejected during building (installing your requirements). Check your requirements.txt. This often occurs if your dependencies are too large or have large binary wheels that exceed resource limits."
+            case "Runner":
+                message = "Submission rejected during execution (the container failed to run your code). Check your code for errors or infinite loops."
+            case _:
+                message = f"Submission processing failed."
+
+        _stream_update(stream_key, "rejected", message, "0")
         raise exc
 
     except Exception as exc:
