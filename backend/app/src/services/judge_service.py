@@ -136,7 +136,7 @@ class JudgeService:
                 network_mode=builder_network,
                 mem_limit=settings.JUDGE_MEM_LIMIT,
                 cpu_quota=settings.JUDGE_CPU_QUOTA,
-                tmpfs={"/tmp": "size=200M,noexec,nosuid,nodev"},
+                tmpfs={"/tmp": "size=3G,noexec,nosuid,nodev"},
                 user=self._container_user,
             )
 
