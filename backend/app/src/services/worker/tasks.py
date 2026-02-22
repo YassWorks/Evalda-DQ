@@ -195,7 +195,7 @@ def process_submission(self, job_id: str):
             case "Runner":
                 message = "Submission rejected during execution (the container failed to run your code). Check your code for errors or infinite loops."
             case _:
-                message = f"Submission processing failed."
+                message = "Submission processing failed."
 
         _stream_update(stream_key, "rejected", message, "0")
         raise exc
