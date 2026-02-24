@@ -20,7 +20,7 @@ score them on accuracy, size, and latency, and rank teams on a live anonymous le
 
 ---
 
-**[Architecture](docs/ARCHITECTURE.md)** · **[Workflow](docs/WORKFLOW.md)** · **[Contributing](CONTRIBUTING.md)**
+**[Architecture](docs/ARCHITECTURE.md)** · **[Workflow](docs/WORKFLOW.md)**
 
 </div>
 
