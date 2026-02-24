@@ -38,7 +38,7 @@ A submission is a `.zip` file (max 50MB) containing exactly three things at the 
 Additional files with approved extensions (`.py`, `.txt`, `.json`, `.md`, `.csv`) are allowed but not required. The template contract:
 
 ```python
-def preprocess(df):        # receives raw features DataFrame, returns processed DataFrame
+def preprocess(df):         # receives raw features DataFrame, returns processed DataFrame
 def load_model():           # returns the loaded model object
 def predict(df, model):     # returns a DataFrame with User_ID and Purchased_Coverage_Bundle
 ```
@@ -79,7 +79,7 @@ Two upload paths exist. Both end at the same backend endpoint.
 ### Path A — Direct upload (primary)
 
 ```
-Browser  ──POST /submissions──▶  FastAPI backend
+Browser ──▶ POST /submissions ──▶ FastAPI backend
               (FormData + Bearer JWT)
 ```
 
@@ -90,7 +90,7 @@ The browser gets the Supabase `accessToken` from the active session, wraps the `
 ### Path B — Server action proxy (fallback)
 
 ```
-Browser  ──▶  Next.js server action  ──POST /submissions──▶  FastAPI backend
+Browser ──▶ Next.js server action ──▶ POST /submissions ──▶ FastAPI backend
                   (reads JWT from cookies,
                    forwards FormData)
 ```
@@ -352,7 +352,7 @@ Two files are written to `/sandbox/`:
 | `predictions.csv`      | DataFrame with `User_ID` and `Purchased_Coverage_Bundle` columns |
 | `x9f_7KqL2vR8mTz.json` | `{"size": <MB>, "latency": <seconds>}`                           |
 
-The metadata filename is deliberately obfuscated. Function names in the runner (`run4r_8723`, `get_model_size_8e23tAf`) are also obfuscated. This discourages participants from reverse-engineering the measurement mechanism by inspecting container behavior or output files.
+The metadata filename is deliberately obfuscated. Function names in the runner (`run4r_8723`, `get_model_size_8e23tAf`) are also obfuscated. This discourages participants from reverse-engineering the measurement mechanism by inspecting container behavior or output files. But now that I think about it, `predictions.csv` should have been obfuscated too. Oh well, maybe in v2.
 
 ### On failure
 
@@ -514,59 +514,87 @@ Heartbeat messages are sent every 5 seconds during idle periods to keep the conn
 
 ## End-to-End Sequence
 
-```
-  Browser          Next.js         FastAPI         Redis          Celery          Docker         Supabase
-    │                 │                │              │              │               │               │
-    │─── upload ─────▶│                │              │              │               │               │
-    │    (or direct)──────────────────▶│              │              │               │               │
-    │                 │                │              │              │               │               │
-    │                 │                │──── auth ───────────────────────────────────────────────────▶│
-    │                 │                │◀─── user ──────────────────────────────────────────────────│
-    │                 │                │              │              │               │               │
-    │                 │                │── team? ─────────────────────────────────────────────────────▶│
-    │                 │                │── quota? ────────────────────────────────────────────────────▶│
-    │                 │                │── insert(pending) ──────────────────────────────────────────▶│
-    │                 │                │              │              │               │               │
-    │                 │                │── stage zip to tmpfs ──────────────────────▶│               │
-    │                 │                │── run verify container ────────────────────▶│               │
-    │                 │                │◀─── exit code + logs ──────────────────────│               │
-    │                 │                │── cleanup tmpfs ───────────────────────────▶│               │
-    │                 │                │              │              │               │               │
-    │                 │                │── upload zip ───────────────────────────────────────────────▶│
-    │                 │                │── update s3_key ────────────────────────────────────────────▶│
-    │                 │                │              │              │               │               │
-    │                 │                │── DELAY ────▶│              │               │               │
-    │◀── {sub_id} ────│                │              │              │               │               │
-    │                 │                │              │              │               │               │
-    │── ws connect ──────────────────▶│              │              │               │               │
-    │                 │                │── auth ──────────────────────────────────────────────────────▶│
-    │                 │                │── rate check▶│              │               │               │
-    │                 │                │── slot ─────▶│              │               │               │
-    │                 │                │              │              │               │               │
-    │                 │                │              │◀── pick task─│               │               │
-    │                 │                │              │              │── download zip ────────────────▶│
-    │                 │                │              │◀─ xadd 5% ──│               │               │
-    │◀── {5%} ───────────────────────│◀─ xread ────│              │               │               │
-    │                 │                │              │              │               │               │
-    │                 │                │              │              │── extractor ──▶│               │
-    │                 │                │              │◀─ xadd 15% ─│◀── exit 0 ───│               │
-    │◀── {15%} ──────────────────────│◀─ xread ────│              │               │               │
-    │                 │                │              │              │               │               │
-    │                 │                │              │              │── builder ───▶│── PyPI ──▶    │
-    │                 │                │              │◀─ xadd 30% ─│◀── exit 0 ───│               │
-    │◀── {30%} ──────────────────────│◀─ xread ────│              │               │               │
-    │                 │                │              │              │               │               │
-    │                 │                │              │              │── runner ────▶│               │
-    │                 │                │              │◀─ xadd 55% ─│◀── exit 0 ───│               │
-    │◀── {55%} ──────────────────────│◀─ xread ────│              │               │               │
-    │                 │                │              │              │               │               │
-    │                 │                │              │              │── score (in-process, trusted) │
-    │                 │                │              │              │── update DB ──────────────────▶│
-    │                 │                │              │              │── inc count RPC ──────────────▶│
-    │                 │                │              │              │── best score RPC ─────────────▶│
-    │                 │                │              │◀ xadd 100% ─│               │               │
-    │◀── {100%, verdict} ────────────│◀─ xread ────│              │               │               │
-    │                 │                │              │              │── cleanup dir │               │
-    │◀── ws close ───────────────────│── release ──▶│              │               │               │
-    │                 │                │              │              │               │               │
+```mermaid
+sequenceDiagram
+    %% Defining Participants to match your exact columns
+    participant B as Browser
+    participant N as Next.js
+    participant F as FastAPI
+    participant R as Redis
+    participant C as Celery
+    participant D as Docker
+    participant S as Supabase
+    participant P as PyPI
+
+    %% --- UPLOAD & INTAKE PHASE ---
+    B->>N: upload
+    B->>F: (or direct)
+
+    F->>S: auth
+    S-->>F: user
+
+    F->>S: team?
+    F->>S: quota?
+    F->>S: insert(pending)
+
+    %% --- PRE-FLIGHT VERIFICATION ---
+    F->>D: stage zip to tmpfs
+    F->>D: run verify container
+    D-->>F: exit code + logs
+    F->>D: cleanup tmpfs
+
+    %% --- STORAGE & QUEUEING ---
+    F->>S: upload zip
+    F->>S: update s3_key
+    F->>R: DELAY
+    F-->>B: {sub_id}
+
+    %% --- WEBSOCKET / REAL-TIME SUBSCRIPTION ---
+    B->>F: ws connect
+    F->>S: auth
+    F->>R: rate check
+    F->>R: slot
+
+    %% --- TASK PICKUP & EXTRACTION ---
+    R-->>C: pick task
+    C->>S: download zip
+    C->>R: xadd 5%
+    R-->>F: xread
+    F-->>B: {5%}
+
+    C->>D: extractor
+    D-->>C: exit 0
+    C->>R: xadd 15%
+    R-->>F: xread
+    F-->>B: {15%}
+
+    %% --- BUILD PHASE ---
+    C->>D: builder
+    D->>P: PyPI
+    D-->>C: exit 0
+    C->>R: xadd 30%
+    R-->>F: xread
+    F-->>B: {30%}
+
+    %% --- RUN PHASE ---
+    C->>D: runner
+    D-->>C: exit 0
+    C->>R: xadd 55%
+    R-->>F: xread
+    F-->>B: {55%}
+
+    %% --- SCORING & DATABASE UPDATE ---
+    Note right of C: score (in-process, trusted)
+    C->>S: update DB
+    C->>S: inc count RPC
+    C->>S: best score RPC
+
+    C->>R: xadd 100%
+    R-->>F: xread
+    F-->>B: {100%, verdict}
+
+    %% --- TEARDOWN ---
+    C->>C: cleanup dir
+    F-->>B: ws close
+    F->>R: release
 ```

@@ -1,7 +1,7 @@
 <div align="center">
 
 <div align="center">
-    <img src="./assets/logo.svg" alt="Evalda cover" style="width:10%;max-width:10%;height:auto;" />
+    <img src="./assets/logo.png" alt="Evalda cover" style="width:10%;max-width:10%;height:auto;" />
 </div>
 
 **Open-source ML competition judging platform**
@@ -52,7 +52,7 @@ Teams submit a `.zip` containing a Python solution, a trained model, and a `requ
 6. **Streams** real-time progress to the participant via WebSocket
 7. **Updates** the anonymous leaderboard with blind-hour support
 
-Every container runs with all capabilities dropped, no privilege escalation, memory and CPU limits, and tmpfs with `noexec`. Ground-truth labels never enter any container. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full rationale.
+Every container runs with all capabilities dropped, no privilege escalation, memory and CPU limits, and tmpfs with `noexec`. Ground-truth labels never enter any container. See [ARCHITECTURE.md](docs/ARCHITECTURE.md) for the full rationale.
 
 ```mermaid
 flowchart LR
@@ -100,17 +100,17 @@ classDef cache fill:#DC382D,stroke:#fff,stroke-width:2px,color:#fff;
 | Storage        | Supabase Storage                            | Submission zip files (private, 50MB, zip-only)               |
 | Cache / Broker | Redis 7.2                                   | Task broker, verdict streams, rate limits, leaderboard cache |
 | Reverse Proxy  | Nginx                                       | SSL termination, request filtering                           |
-| Deployment     | Azure VM + Vercel + Supabase Cloud          | Single-VM backend, serverless frontend, managed DB           |
+| Deployment     | Azure VM + Vercel + Supabase Cloud          | Single-VM backend, frontend, managed DB           |
 
 ---
 
 ## Documentation
 
-| Document                               | Description                                                                                     |
-| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| **[ARCHITECTURE.md](ARCHITECTURE.md)** | System design, trust boundaries, security model, technology justifications, and lessons learned |
-| **[WORKFLOW.md](WORKFLOW.md)**         | Step-by-step submission lifecycle from upload to leaderboard, with sequence diagram             |
-| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Development setup, contribution guidelines, and where to safely make changes                    |
+| Document                                    | Description                                                                                     |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | System design, trust boundaries, security model, technology justifications, and lessons learned |
+| **[WORKFLOW.md](docs/WORKFLOW.md)**         | Step-by-step submission lifecycle from upload to leaderboard, with sequence diagram             |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)**      | Development setup, contribution guidelines, and where to safely make changes                    |
 
 ---
 
@@ -210,49 +210,51 @@ Key environment variables (see `backend/.env.example` for the full list):
 ```
 Evalda-DQ/
 ├── backend/
-│   ├── main.py                       # FastAPI app, lifespan, startup
+│   ├── main.py                              # FastAPI app, lifespan, startup
 │   ├── app/
 │   │   ├── src/
-│   │   │   ├── routers/              # Thin HTTP/WS endpoints
-│   │   │   ├── services/             # Business logic layer
+│   │   │   ├── routers/                     # Thin HTTP/WS endpoints
+│   │   │   ├── services/                    # Business logic layer
 │   │   │   │   ├── submissions_service.py
 │   │   │   │   ├── security_service.py
-│   │   │   │   ├── judge_service.py      # 4-phase container pipeline
-│   │   │   │   ├── docker_service.py     # Container lifecycle management
-│   │   │   │   ├── scorer.py             # Trusted scoring (runs in worker)
-│   │   │   │   ├── stream_service.py     # WebSocket verdict streaming
+│   │   │   │   ├── judge_service.py         # 4-phase container pipeline
+│   │   │   │   ├── docker_service.py        # Container lifecycle management
+│   │   │   │   ├── scorer.py                # Trusted scoring (runs in worker)
+│   │   │   │   ├── stream_service.py        # WebSocket verdict streaming
 │   │   │   │   ├── leaderboard_service.py
-│   │   │   │   ├── worker/               # Celery task definitions
-│   │   │   │   └── scripts/              # Template scripts for containers
-│   │   │   ├── auth/                 # JWT verification, rate limiting, WS guards
-│   │   │   ├── models/               # Pydantic models
-│   │   │   ├── db/                   # Supabase + Redis client factories
-│   │   │   └── settings/             # Centralized configuration
-│   │   └── utils/                    # Logger, seeder, janitor, data downloader
-│   ├── sandbox/                      # Security sandbox (verify.py + Dockerfile)
-│   ├── judge/                        # Runner + judge Dockerfile
-│   ├── template/                     # Participant solution template + docs
-│   ├── compose.yml                   # Dev environment
-│   └── compose.prod.yml              # Production (SSL, Let's Encrypt)
-├── frontend/                         # Next.js 16 app
-│   ├── app/                          # App Router pages
-│   ├── components/                   # UI components (shadcn/ui)
-│   └── lib/                          # Supabase clients, server actions, types
+│   │   │   │   ├── worker/                  # Celery task definitions
+│   │   │   │   └── scripts/                 # Template scripts for containers
+│   │   │   ├── auth/                        # JWT verification, rate limiting, WS guards
+│   │   │   ├── models/                      # Pydantic models
+│   │   │   ├── db/                          # Supabase + Redis client factories
+│   │   │   └── settings/                    # Centralized configuration
+│   │   └── utils/                           # Logger, seeder, janitor, data downloader
+│   ├── sandbox/                             # Security sandbox (verify.py + Dockerfile)
+│   ├── judge/                               # Runner + judge Dockerfile
+│   ├── template/                            # Participant solution template + docs
+│   ├── compose.yml                          # Dev environment
+│   └── compose.prod.yml                     # Production (SSL, Let's Encrypt)
+├── frontend/                                # Next.js 16 app
+│   ├── app/                                 # App Router pages
+│   ├── components/                          # UI components (shadcn/ui)
+│   └── lib/                                 # Supabase clients, server actions, types
 ├── supabase/
-│   ├── migrations/                   # SQL migrations (schema, RLS, RPCs)
-│   └── config.toml                   # Supabase local dev config
-├── ARCHITECTURE.md                   # System design deep dive
-├── WORKFLOW.md                       # Submission lifecycle walkthrough
-└── CONTRIBUTING.md                   # Development and contribution guide
+│   ├── migrations/                          # SQL migrations (schema, RLS, RPCs)
+│   └── config.toml                          # Supabase local dev config
+├── docs/
+│   ├── ARCHITECTURE.md                      # System design deep dive
+│   └── WORKFLOW.md                          # Submission lifecycle walkthrough
+├── CONTRIBUTING.md                          # Development and contribution guide
+└── README.md                                # This file
 ```
 
 ---
 
 ## Key Design Decisions
 
-These are covered in depth in [ARCHITECTURE.md](ARCHITECTURE.md). The highlights:
+These are covered in depth in [ARCHITECTURE.md](docs/ARCHITECTURE.md). The highlights:
 
-- **Scoring runs outside all containers.** The original design ran scoring alongside user code. Participants discovered the communication channel and overwrote predictions with perfect answers. The scorer now runs in the trusted worker process. Labels never enter any container.
+- **Scoring runs outside all containers.** The original design ran scoring alongside user code. That would cause participants to discover the communication channel and overwrite predictions with perfect answers. The scorer now runs in the trusted worker process. Labels never enter any container.
 
 - **Four-phase pipeline with progressive network access.** Verify (no network) → Extract (no network) → Build (outbound only, `--only-binary :all:`) → Run (no network). Each phase gets exactly the permissions it needs.
 

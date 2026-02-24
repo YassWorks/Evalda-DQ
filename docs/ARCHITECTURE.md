@@ -23,7 +23,7 @@ Before diving into implementation details, every section explains the _reasoning
 
 ## Design Philosophy
 
-Evalda was built in **two weeks** by a team of **three** for [DataQuest 2026](https://github.com/ieee-insat-sb-cs) — the annual data science competition closing out the DataOverflow event, a collaboration between the IEEE INSAT SB CS Chapter and ACM INSAT. The competition ran for 7 continuous hours with 164 participants across 41 teams. The system processed 1,452 submissions (435 accepted, 1,017 rejected) with a peak throughput of 400 submissions in a single hour.
+Evalda was built in **two weeks** by a team of **three** for DataQuest 2026 — the annual data science competition closing out the DataOverflow event, a collaboration between the IEEE INSAT SB CS Chapter and ACM INSAT. The competition ran for 7 continuous hours with 164 participants across 41 teams. The system processed 1,452 submissions (435 accepted, 1,017 rejected) with a peak throughput of 400 submissions in a single hour.
 
 Three hard constraints defined every architectural decision:
 
@@ -41,38 +41,45 @@ During the competition, the system absorbed three DDoS attacks and multiple targ
 
 The system is composed of four layers:
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        NGINX (Reverse Proxy)                    │
-│                   SSL termination, request filtering             │
-└──────────────────────────────┬──────────────────────────────────┘
-                               │
-┌──────────────────────────────▼──────────────────────────────────┐
-│                     FastAPI  (4 uvicorn workers)                 │
-│          Auth · Rate Limiting · Submission Intake · WebSocket   │
-│                   Leaderboard · Admin Dashboard                 │
-└──────────┬──────────────────────────────────┬───────────────────┘
-           │                                  │
-     ┌─────▼─────┐                    ┌───────▼────────┐
-     │   Redis    │◄──────────────────►│  Celery Worker │
-     │  Streams   │   broker, cache,   │  (concurrency=2)│
-     │  Counters  │   rate limits      │                │
-     └─────┬─────┘                    └───────┬────────┘
-           │                                  │ Docker SDK
-           │                    ┌──────────────▼──────────────┐
-           │                    │   Ephemeral Containers       │
-           │                    │  ┌────────┐ ┌────────┐      │
-           │                    │  │Verify  │ │Extract │      │
-           │                    │  └────────┘ └────────┘      │
-           │                    │  ┌────────┐ ┌────────┐      │
-           │                    │  │ Build  │ │  Run   │      │
-           │                    │  └────────┘ └────────┘      │
-           │                    └─────────────────────────────┘
-           │
-┌──────────▼──────────────────────────────────────────────────────┐
-│                          Supabase                               │
-│              Postgres · Auth · Object Storage (S3)              │
-└─────────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    %% Custom Blueprint / Technical Styling
+    classDef proxy fill:#282C34,stroke:#61AFEF,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+    classDef api fill:#282C34,stroke:#98C379,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+    classDef cache fill:#282C34,stroke:#E06C75,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+    classDef worker fill:#282C34,stroke:#D19A66,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+    classDef docker fill:#282C34,stroke:#C678DD,stroke-width:2px,stroke-dasharray: 5 5,color:#ABB2BF,font-family:monospace;
+    classDef db fill:#282C34,stroke:#56B6C2,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+
+    %% Nodes
+    N["<b>NGINX (Reverse Proxy)</b><br/><br/>SSL termination, request filtering"]:::proxy
+
+    F["<b>FastAPI (4 uvicorn workers)</b><br/><br/>Auth<br/> Rate Limiting<br/> Submission Intake<br/> WebSocket<br/> Leaderboard<br/> Admin Dashboard"]:::api
+
+    R["<b>Redis</b><br/><br/>Streams<br/>Counters"]:::cache
+
+    C["<b>Celery Worker</b><br/>(concurrency=2)"]:::worker
+
+    %% Using non-breaking spaces to perfectly mimic your ASCII grid
+    E["<b>Ephemeral Containers</b><br/><br/>Verify -> Extract -> Build -> Run"]:::docker
+
+    S["<b>Supabase</b><br/><br/>Postgres<br/> Auth<br/> Object Storage (S3)"]:::db
+
+    %% Core Flow Connections
+    N --> F
+    F --> R
+    F --> C
+
+    %% Redis to Celery communication
+    R <-->|"broker, cache,<br/>rate limits"| C
+
+    %% Celery to Docker
+    C -->|"Docker SDK"| E
+
+    %% Bottom Persistence Layer
+    %% Using dashed lines to match the ASCII visual style
+    R -.-> S
+    E -.->|"Persists Results"| S
 ```
 
 **Layer 1 — Nginx** reverse-proxies all traffic to FastAPI. In production it handles SSL termination with Let's Encrypt certificates on ports 80 and 443.
@@ -151,32 +158,48 @@ This is the single most important architectural concept in the system, and the o
 
 In the first design, the scoring logic ran alongside user code inside the same container. The results (predictions, metadata) were communicated from the container to the backend through stdout and files written to a shared volume.
 
-This failed. Participants discovered that the system read results from predictable file paths and stdout. They could overwrite the predictions file with perfect answers or inject fake metadata to manipulate their score. The communication channel between the sandbox and the business logic was the attack surface.
+This failed. After some testing (and pentesting!) we discovered that the system read results from predictable file paths and stdout. They could overwrite the predictions file with perfect answers or inject fake metadata to manipulate their score. The communication channel between the sandbox and the business logic was the attack surface.
 
 ### The fix: scoring lives outside all containers
 
 The architecture now enforces a hard rule: **anything that affects the verdict must run on the trusted side of the container boundary.**
 
-```
-┌─────────────────────────────────────────────────────────────┐
-│                    UNTRUSTED (containers)                    │
-│                                                             │
-│  Verify → Extract → Build → Run                            │
-│                                │                            │
-│                    writes predictions.csv                    │
-│                    writes metadata JSON                      │
-│                                                             │
-├─────────────────────── TRUST BOUNDARY ──────────────────────┤
-│                                                             │
-│                     TRUSTED (worker process)                 │
-│                                                             │
-│              Reads predictions + metadata                    │
-│              Loads ground-truth labels                       │
-│              Computes Macro F1                               │
-│              Applies penalties                               │
-│              Writes verdict to database                      │
-│                                                             │
-└─────────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TD
+    %% Styling for Security Zones
+    classDef danger fill:#311B1B,stroke:#E06C75,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+    classDef safe fill:#1A2B22,stroke:#98C379,stroke-width:2px,color:#ABB2BF,font-family:monospace;
+    classDef boundary fill:#2C2C2C,stroke:#E5C07B,stroke-width:3px,color:#E5C07B,font-family:monospace;
+
+    %% UNTRUSTED ZONE
+    subgraph UntrustedZone [ ⚠️ UNTRUSTED ZONE - Ephemeral Containers ]
+        direction TB
+        U1["<b>Execution Pipeline</b><br/>Verify ➔ Extract ➔ Build ➔ Run"]:::danger
+
+        U2["📄 writes predictions.csv"]:::danger
+        U3["📄 writes metadata JSON"]:::danger
+
+        U1 --> U2
+        U1 --> U3
+    end
+
+    %% THE BOUNDARY
+    B(["<b> 🔒 TRUST BOUNDARY </b>"]):::boundary
+
+    %% TRUSTED ZONE
+    subgraph TrustedZone [ 🛡️ TRUSTED ZONE - Worker Process ]
+        direction TB
+        T1["<b>Evaluation & Scoring</b><br/>1. Reads predictions + metadata<br/>2. Loads ground-truth labels<br/>3. Computes Macro F1<br/>4. Applies penalties<br/>5. Writes verdict to database"]:::safe
+    end
+
+    %% Data Flow across the boundary
+    U2 --> B
+    U3 --> B
+    B -->|"Secure Parsing"| T1
+
+    %% Visual styling for the bounding boxes
+    style UntrustedZone fill:transparent,stroke:#E06C75,stroke-width:2px,stroke-dasharray: 5 5,color:#E06C75
+    style TrustedZone fill:transparent,stroke:#98C379,stroke-width:2px,color:#98C379
 ```
 
 **Ground-truth labels are never exposed to any container.** They exist only on the host filesystem, mounted read-only into the worker service — never into any ephemeral container. The runner container receives feature data only. It writes predictions to a file that the trusted scorer reads after the container exits.
@@ -217,7 +240,7 @@ Runs **before** the submission enters the Celery queue. Fail fast — don't wast
 3. **Zip bombs** — total uncompressed ≤ 500MB, per-file compression ratio ≤ 100:1 for files > 1KB
 4. **Symlinks** — Unix external_attr bit check
 5. **Structure** — all files must be at zip root, no nested directories
-6. **Extension allowlist** — `.py`, `.txt`, `.json`, `.md`, `.csv` for text; `.joblib`, `.onnx`, `.pkl`, `.h5`, `.pb`, `.pt`, `.pth`, `.safetensors`, `.keras`, `.tflite`, `.bin` for models
+6. **Extension allowlist** — `.py`, `.txt` for text; `.joblib`, `.onnx`, `.pkl`, `.h5`, `.pb`, `.pt`, `.pth`, `.safetensors`, `.keras`, `.tflite`, `.bin` for models
 7. **Binary masquerading** — text files have first 1KB scanned for null bytes
 8. **Required files** — `solution.py`, `requirements.txt`, and exactly one `model.*` file
 
