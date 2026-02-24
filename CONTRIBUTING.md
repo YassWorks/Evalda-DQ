@@ -2,7 +2,7 @@
 
 Evalda is open to contributions. Whether you're fixing a bug, improving documentation, or adding a feature, this guide will help you understand the codebase and make changes safely.
 
-Before contributing, read [ARCHITECTURE.md](ARCHITECTURE.md) for the system design and [WORKFLOW.md](WORKFLOW.md) for the submission lifecycle. The architecture document in particular explains the *why* behind each component — understanding it will save you from accidentally breaking a security invariant.
+Before contributing, read [ARCHITECTURE.md](ARCHITECTURE.md) for the system design and [WORKFLOW.md](WORKFLOW.md) for the submission lifecycle. The architecture document in particular explains the _why_ behind each component — understanding it will save you from accidentally breaking a security invariant.
 
 ---
 
@@ -35,6 +35,7 @@ cp .env.example .env
 ```
 
 Fill in your `.env`:
+
 - `SUPABASE_URL` and `SUPABASE_KEY` from your Supabase project settings
 - `REDIS_PASSWORD` — any strong password (Redis runs locally in Docker)
 - `ADMIN_EMAIL` / `ADMIN_PASSWORD` — credentials for the seeded admin account
@@ -47,6 +48,7 @@ docker compose up --build
 ```
 
 This starts four services:
+
 - **Nginx** on port 8000 (reverse proxy)
 - **Redis** (broker, cache, streams)
 - **FastAPI backend** (4 uvicorn workers)
@@ -116,37 +118,37 @@ Containers (sandbox/, judge/)     ←  Untrusted execution environment.
 
 ### Safe to modify
 
-| Area | Files | Notes |
-|---|---|---|
-| Scoring formula | `backend/app/src/services/scorer.py` | Runs in the trusted worker process |
-| Runner logic | `backend/judge/runner.py` | What gets executed inside the run container |
-| Submission format | `backend/sandbox/verify.py` | Extension allowlist, required files, structure checks |
-| Container resources | `backend/.env` or `settings.py` | Memory, CPU, timeout limits |
-| Frontend UI | `frontend/components/`, `frontend/app/` | React components, pages |
-| Database schema | `supabase/migrations/` | Add new migrations, never edit existing ones |
-| Rate limits | Router decorators + `backend/app/src/auth/limiter.py` | Adjust per-endpoint limits |
-| Leaderboard rules | `backend/app/src/services/leaderboard_service.py` | Blind mode, anonymity, ranking |
-| Admin dashboard | `backend/app/src/services/admin_service.py`, `backend/app/src/routers/admin.py` | Analytics, team views |
-| Error messages | `backend/app/src/services/worker/tasks.py` | Phase-specific rejection messages |
+| Area                | Files                                                                           | Notes                                                 |
+| ------------------- | ------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Scoring formula     | `backend/app/src/services/scorer.py`                                            | Runs in the trusted worker process                    |
+| Runner logic        | `backend/judge/runner.py`                                                       | What gets executed inside the run container           |
+| Submission format   | `backend/sandbox/verify.py`                                                     | Extension allowlist, required files, structure checks |
+| Container resources | `backend/.env` or `settings.py`                                                 | Memory, CPU, timeout limits                           |
+| Frontend UI         | `frontend/components/`, `frontend/app/`                                         | React components, pages                               |
+| Database schema     | `supabase/migrations/`                                                          | Add new migrations, never edit existing ones          |
+| Rate limits         | Router decorators + `backend/app/src/auth/limiter.py`                           | Adjust per-endpoint limits                            |
+| Leaderboard rules   | `backend/app/src/services/leaderboard_service.py`                               | Blind mode, anonymity, ranking                        |
+| Admin dashboard     | `backend/app/src/services/admin_service.py`, `backend/app/src/routers/admin.py` | Analytics, team views                                 |
+| Error messages      | `backend/app/src/services/worker/tasks.py`                                      | Phase-specific rejection messages                     |
 
 ### Modify with extreme care
 
-| Area | Files | Why |
-|---|---|---|
-| Security sandbox | `backend/sandbox/verify.py` | This is the first line of defense. A missed check means malicious files reach the pipeline. |
-| Requirements sanitizer | `backend/app/src/services/scripts/extractor.py` | Blocks dangerous pip options. Missing one could allow supply-chain attacks. |
-| Container hardening | `backend/app/src/services/docker_service.py` | `cap_drop`, `no-new-privileges`, `read_only`, network mode. Weakening any of these is a security regression. |
-| Auth / rate limiting | `backend/app/src/auth/` | JWT verification, JWKS caching, per-user limits. Bugs here affect every endpoint. |
-| RLS policies | `supabase/migrations/` | Row-Level Security is the last line of defense on the database. |
+| Area                   | Files                                           | Why                                                                                                          |
+| ---------------------- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Security sandbox       | `backend/sandbox/verify.py`                     | This is the first line of defense. A missed check means malicious files reach the pipeline.                  |
+| Requirements sanitizer | `backend/app/src/services/scripts/extractor.py` | Blocks dangerous pip options. Missing one could allow supply-chain attacks.                                  |
+| Container hardening    | `backend/app/src/services/docker_service.py`    | `cap_drop`, `no-new-privileges`, `read_only`, network mode. Weakening any of these is a security regression. |
+| Auth / rate limiting   | `backend/app/src/auth/`                         | JWT verification, JWKS caching, per-user limits. Bugs here affect every endpoint.                            |
+| RLS policies           | `supabase/migrations/`                          | Row-Level Security is the last line of defense on the database.                                              |
 
 ### Do not modify (without reading ARCHITECTURE.md first)
 
-| Area | Why |
-|---|---|
-| Scorer placement | The scorer **must** run in the worker process, never in a container. This is the trust boundary. See [The Trust Boundary](ARCHITECTURE.md#the-trust-boundary). |
-| Label mounting | Labels are mounted only into the worker service. Never mount them into any ephemeral container. |
-| `--only-binary :all:` | This flag prevents `setup.py` execution during dependency installation. Removing it opens a critical attack surface. |
-| RPC grants | `increment_submission_count` and `update_best_score` are locked to `service_role`. Never grant these to `authenticated` or `anon`. |
+| Area                  | Why                                                                                                                                                            |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Scorer placement      | The scorer **must** run in the worker process, never in a container. This is the trust boundary. See [The Trust Boundary](ARCHITECTURE.md#the-trust-boundary). |
+| Label mounting        | Labels are mounted only into the worker service. Never mount them into any ephemeral container.                                                                |
+| `--only-binary :all:` | This flag prevents `setup.py` execution during dependency installation. Removing it opens a critical attack surface.                                           |
+| RPC grants            | `increment_submission_count` and `update_best_score` are locked to `service_role`. Never grant these to `authenticated` or `anon`.                             |
 
 ---
 
@@ -259,14 +261,14 @@ chore: update base image to Python 3.14
 
 All container limits are in `backend/app/src/settings/settings.py` and can be overridden via environment variables:
 
-| Variable | Default | What it controls |
-|---|---|---|
-| `SANDBOX_MEM_LIMIT` | `128m` | Verify container memory |
-| `SANDBOX_CPU_QUOTA` | `50000` | Verify container CPU (half core) |
-| `SANDBOX_TIMEOUT_SECONDS` | `30` | Verify container timeout |
-| `JUDGE_MEM_LIMIT` | `1g` | Builder + Runner memory |
-| `JUDGE_CPU_QUOTA` | `100000` | Builder + Runner CPU (1 core) |
-| `JUDGE_TIMEOUT_SECONDS` | `120` | Builder + Runner timeout |
+| Variable                  | Default  | What it controls                 |
+| ------------------------- | -------- | -------------------------------- |
+| `SANDBOX_MEM_LIMIT`       | `128m`   | Verify container memory          |
+| `SANDBOX_CPU_QUOTA`       | `50000`  | Verify container CPU (half core) |
+| `SANDBOX_TIMEOUT_SECONDS` | `30`     | Verify container timeout         |
+| `JUDGE_MEM_LIMIT`         | `1g`     | Builder + Runner memory          |
+| `JUDGE_CPU_QUOTA`         | `100000` | Builder + Runner CPU (1 core)    |
+| `JUDGE_TIMEOUT_SECONDS`   | `120`    | Builder + Runner timeout         |
 
 No code changes required — just update `.env` and restart.
 

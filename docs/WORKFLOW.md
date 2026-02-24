@@ -1,6 +1,6 @@
 # Workflow
 
-This document traces the complete lifecycle of a submission — from the moment a participant clicks "Submit" to the moment their score appears on the leaderboard. It is the step-by-step companion to [ARCHITECTURE.md](./ARCHITECTURE.md), which explains *why* the system is designed the way it is. This document explains *what happens, in what order, and where.*
+This document traces the complete lifecycle of a submission — from the moment a participant clicks "Submit" to the moment their score appears on the leaderboard. It is the step-by-step companion to [ARCHITECTURE.md](./ARCHITECTURE.md), which explains _why_ the system is designed the way it is. This document explains _what happens, in what order, and where._
 
 Every step references the actual source file responsible. If you are debugging, extending, or auditing the system, this is your map.
 
@@ -29,11 +29,11 @@ Every step references the actual source file responsible. If you are debugging, 
 
 A submission is a `.zip` file (max 50MB) containing exactly three things at the zip root (no nested directories):
 
-| File | Purpose |
-|---|---|
-| `solution.py` | Must export three functions: `preprocess(df)`, `load_model()`, `predict(df, model)` |
-| `requirements.txt` | Python dependencies (plain specifiers only, no pip options) |
-| `model.*` | Exactly one model file with an approved extension (`.joblib`, `.onnx`, `.pkl`, `.h5`, `.pb`, `.pt`, `.pth`, `.safetensors`, `.keras`, `.tflite`, `.bin`) |
+| File               | Purpose                                                                                                                                                  |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `solution.py`      | Must export three functions: `preprocess(df)`, `load_model()`, `predict(df, model)`                                                                      |
+| `requirements.txt` | Python dependencies (plain specifiers only, no pip options)                                                                                              |
+| `model.*`          | Exactly one model file with an approved extension (`.joblib`, `.onnx`, `.pkl`, `.h5`, `.pb`, `.pt`, `.pth`, `.safetensors`, `.keras`, `.tflite`, `.bin`) |
 
 Additional files with approved extensions (`.py`, `.txt`, `.json`, `.md`, `.csv`) are allowed but not required. The template contract:
 
@@ -68,7 +68,7 @@ latency_penalty = max(0.5, 1 − predict_duration_seconds / 10)
 
 **Why Macro F1:** The classification task (predicting insurance coverage bundles) has multiple classes. Macro F1 weights each class equally regardless of support, preventing models from gaming the score by only predicting the majority class.
 
-→ *Source: `backend/app/src/services/scorer.py`*
+→ _Source: `backend/app/src/services/scorer.py`_
 
 ---
 
@@ -85,7 +85,7 @@ Browser  ──POST /submissions──▶  FastAPI backend
 
 The browser gets the Supabase `accessToken` from the active session, wraps the `.zip` in a `FormData`, and POSTs directly to the backend's `/submissions` endpoint.
 
-→ *Source: `frontend/lib/api/submit-upload.ts`*
+→ _Source: `frontend/lib/api/submit-upload.ts`_
 
 ### Path B — Server action proxy (fallback)
 
@@ -97,7 +97,7 @@ Browser  ──▶  Next.js server action  ──POST /submissions──▶  Fas
 
 The Next.js server action creates a Supabase server client, extracts the session token from cookies, and forwards the request to the backend.
 
-→ *Source: `frontend/lib/actions/submit.ts`*
+→ _Source: `frontend/lib/actions/submit.ts`_
 
 ### Why two paths?
 
@@ -123,7 +123,7 @@ The entry point is `POST /submissions`, rate-limited to **1 request per minute p
 7. Push to Celery queue
 ```
 
-→ *Source: `backend/app/src/services/submissions_service.py`*
+→ _Source: `backend/app/src/services/submissions_service.py`_
 
 ### Step 1 — Team membership
 
@@ -153,7 +153,7 @@ The security sandbox (Phase 0) runs in the FastAPI process, not in the Celery wo
 
 The security sandbox validates the zip file structure before anything else touches it.
 
-→ *Source: `backend/app/src/services/security_service.py`, `backend/app/src/services/builder_service.py`, `backend/sandbox/verify.py`*
+→ _Source: `backend/app/src/services/security_service.py`, `backend/app/src/services/builder_service.py`, `backend/sandbox/verify.py`_
 
 ### File staging
 
@@ -203,7 +203,7 @@ After Phase 0 passes:
 
 `process_submission.delay(job_id)` enqueues the submission ID as a Celery task on the `process_submission` queue. The task is serialized as JSON. From this point, the HTTP response returns `{"submission_id": sub_id}` to the client and the rest of the pipeline runs asynchronously.
 
-→ *Source: `backend/app/src/services/worker/tasks.py`*
+→ _Source: `backend/app/src/services/worker/tasks.py`_
 
 ---
 
@@ -211,13 +211,14 @@ After Phase 0 passes:
 
 The Celery task begins. The worker creates a job directory at `/mnt/judging/{job_id}/` on the `judging_vol` tmpfs, downloads the zip from Supabase Storage, and publishes its first stream update (5% progress).
 
-→ *Source: `backend/app/src/services/judge_service.py`, `backend/app/src/services/scripts/extractor.py`*
+→ _Source: `backend/app/src/services/judge_service.py`, `backend/app/src/services/scripts/extractor.py`_
 
 ### Container execution
 
 `JudgeService.run_extractor()` fills the `extractor.py` template with paths and runs it as `python -c <script>` in a `python:3.10-slim-bookworm` container. Only this job's subdirectory is mounted at `/sandbox` — other concurrent jobs' directories are invisible.
 
 The extractor:
+
 1. Creates `/sandbox/code/`
 2. Extracts the zip into it
 3. Checks that `requirements.txt` exists
@@ -249,15 +250,15 @@ The sanitized content is printed to stdout and captured by the worker for loggin
 
 If the container exits non-zero, `DockerService.parse_logs_for_error()` extracts the `[JUDGE FAIL]` reason. The task raises `JudgeContainerError("Extractor", reason)`, which is caught by the top-level handler and mapped to a user-facing message:
 
-> *"Submission rejected during extraction. Check your zip file and requirements.txt. This is often caused by invalid requirements.txt syntax."*
+> _"Submission rejected during extraction. Check your zip file and requirements.txt. This is often caused by invalid requirements.txt syntax."_
 
 ---
 
 ## Phase B — Dependency Installation
 
-Stream update: 30% progress — *"Installing your dependencies..."*
+Stream update: 30% progress — _"Installing your dependencies..."_
 
-→ *Source: `backend/app/src/services/judge_service.py`, `backend/app/src/services/scripts/builder.sh`*
+→ _Source: `backend/app/src/services/judge_service.py`, `backend/app/src/services/scripts/builder.sh`_
 
 ### Container execution
 
@@ -276,13 +277,13 @@ uv pip install -r /sandbox/code/requirements.txt \
 
 Key flags:
 
-| Flag | Purpose |
-|---|---|
-| `--target /sandbox/libs` | Installs into a separate directory, not the system Python |
-| `--system` | Uses the system Python interpreter (no virtualenv overhead) |
-| `--no-cache` | No pip cache — ephemeral container, nothing to reuse |
-| `--no-upgrade` | Don't upgrade already-installed base packages |
-| `--only-binary :all:` | **Refuses source distributions entirely** |
+| Flag                     | Purpose                                                     |
+| ------------------------ | ----------------------------------------------------------- |
+| `--target /sandbox/libs` | Installs into a separate directory, not the system Python   |
+| `--system`               | Uses the system Python interpreter (no virtualenv overhead) |
+| `--no-cache`             | No pip cache — ephemeral container, nothing to reuse        |
+| `--no-upgrade`           | Don't upgrade already-installed base packages               |
+| `--only-binary :all:`    | **Refuses source distributions entirely**                   |
 
 **`--only-binary :all:` is critical.** Source distributions execute `setup.py` during installation. A malicious `setup.py` with network access (the builder has outbound internet) could exfiltrate data, install backdoors, or attack internal services. By refusing all source builds, this entire attack surface is eliminated.
 
@@ -291,21 +292,22 @@ Key flags:
 ### On failure
 
 Builder failures are usually caused by:
+
 - Dependencies with no binary wheel available for the platform
 - Dependency trees exceeding the 1GB memory limit
 - Network timeouts during package download
 
 The user-facing message:
 
-> *"Submission rejected during building (installing your requirements). Check your requirements.txt. This often occurs if your dependencies are too large or have large binary wheels that exceed resource limits."*
+> _"Submission rejected during building (installing your requirements). Check your requirements.txt. This often occurs if your dependencies are too large or have large binary wheels that exceed resource limits."_
 
 ---
 
 ## Phase C — Model Execution
 
-Stream update: 55% progress — *"Running evaluation..."*
+Stream update: 55% progress — _"Running evaluation..."_
 
-→ *Source: `backend/app/src/services/judge_service.py`, `backend/judge/runner.py`*
+→ _Source: `backend/app/src/services/judge_service.py`, `backend/judge/runner.py`_
 
 ### Container execution
 
@@ -345,16 +347,17 @@ The environment sets `PYTHONPATH=/sandbox/libs:/sandbox/code:$PYTHONPATH` so use
 
 Two files are written to `/sandbox/`:
 
-| File | Contents |
-|---|---|
-| `predictions.csv` | DataFrame with `User_ID` and `Purchased_Coverage_Bundle` columns |
-| `x9f_7KqL2vR8mTz.json` | `{"size": <MB>, "latency": <seconds>}` |
+| File                   | Contents                                                         |
+| ---------------------- | ---------------------------------------------------------------- |
+| `predictions.csv`      | DataFrame with `User_ID` and `Purchased_Coverage_Bundle` columns |
+| `x9f_7KqL2vR8mTz.json` | `{"size": <MB>, "latency": <seconds>}`                           |
 
 The metadata filename is deliberately obfuscated. Function names in the runner (`run4r_8723`, `get_model_size_8e23tAf`) are also obfuscated. This discourages participants from reverse-engineering the measurement mechanism by inspecting container behavior or output files.
 
 ### On failure
 
 Runner failures are usually caused by:
+
 - Import errors in `solution.py`
 - Exceptions in `preprocess()`, `load_model()`, or `predict()`
 - Infinite loops hitting the container timeout
@@ -362,7 +365,7 @@ Runner failures are usually caused by:
 
 The user-facing message:
 
-> *"Submission rejected during execution (the container failed to run your code). Check your code for errors or infinite loops."*
+> _"Submission rejected during execution (the container failed to run your code). Check your code for errors or infinite loops."_
 
 ---
 
@@ -370,7 +373,7 @@ The user-facing message:
 
 This is the only phase that does **not** run in a container. It runs directly in the Celery worker process — fully trusted, completely isolated from user code.
 
-→ *Source: `backend/app/src/services/scorer.py`*
+→ _Source: `backend/app/src/services/scorer.py`_
 
 ### Why not in a container
 
@@ -400,7 +403,7 @@ If `predictions.csv` or the metadata file is missing, the scorer raises `FileNot
 
 ## Result Persistence and Cleanup
 
-→ *Source: `backend/app/src/services/worker/tasks.py`*
+→ _Source: `backend/app/src/services/worker/tasks.py`_
 
 ### On success
 
@@ -467,7 +470,7 @@ Every 10 minutes, a background task runs two cleanup operations:
 
 This prevents resource accumulation during long-running competitions.
 
-→ *Source: `backend/app/utils/janitor.py`*
+→ _Source: `backend/app/utils/janitor.py`_
 
 ---
 
@@ -483,7 +486,7 @@ The `update_best_score` RPC (called in the persistence step above) recomputes th
 
 **Blind period:** During the final hour (configurable) of the competition, the leaderboard freezes. The first request during the blind window snapshots current rankings into a Redis key. All subsequent requests serve the cached snapshot. Scores are still recorded internally — teams can still submit and see their own verdict. They just can't see how others are doing.
 
-→ *Source: `backend/app/src/services/leaderboard_service.py`*
+→ _Source: `backend/app/src/services/leaderboard_service.py`_
 
 ---
 
@@ -505,7 +508,7 @@ If the WebSocket disconnects and reconnects, the `last_id` query parameter lets 
 
 Heartbeat messages are sent every 5 seconds during idle periods to keep the connection alive. If no data arrives for ~10 minutes, the connection is closed with a timeout.
 
-→ *Source: `backend/app/src/services/stream_service.py`, `backend/app/src/routers/verdict.py`*
+→ _Source: `backend/app/src/services/stream_service.py`, `backend/app/src/routers/verdict.py`_
 
 ---
 

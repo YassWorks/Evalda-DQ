@@ -2,7 +2,7 @@
 
 This document explains how Evalda works, why it works the way it does, and what tradeoffs were made to get there. It is written for anyone planning to run, fork, or build upon this system — whether you are a future organizing committee, a backend engineer studying sandboxed code execution, or just curious about how to judge 1,452 ML submissions in 7 hours without going down.
 
-Before diving into implementation details, every section explains the *reasoning* behind each decision. The constraints shaped the architecture more than any best-practice guide ever could.
+Before diving into implementation details, every section explains the _reasoning_ behind each decision. The constraints shaped the architecture more than any best-practice guide ever could.
 
 ---
 
@@ -84,6 +84,7 @@ The system is composed of four layers:
 **Layer 4 — Ephemeral Docker Containers** are spawned per-submission by the worker. Four container types exist — verify, extract, build, and run — each with different network policies and resource limits. They are created, executed, and destroyed for every single submission.
 
 **Data Stores:**
+
 - **Supabase Postgres** — user profiles, team records, submission metadata, RLS-enforced access control
 - **Supabase Auth** — JWT-based authentication, whitelist-gated registration
 - **Supabase Storage** — submission zip files (private bucket, 50MB limit, zip-only)
@@ -121,13 +122,13 @@ The tradeoff: container isolation is weaker than VM isolation. This is mitigated
 
 Redis serves five distinct roles:
 
-| Role | Mechanism |
-|---|---|
-| Celery task broker | List-based queue |
-| Verdict progress streaming | Redis Streams (`XADD`/`XREAD`) |
-| Per-user rate limiting | `INCR` with TTL |
-| WebSocket concurrency control | Atomic `INCR`/`DECR` counters |
-| Leaderboard blind-mode cache | Key with computed TTL |
+| Role                          | Mechanism                      |
+| ----------------------------- | ------------------------------ |
+| Celery task broker            | List-based queue               |
+| Verdict progress streaming    | Redis Streams (`XADD`/`XREAD`) |
+| Per-user rate limiting        | `INCR` with TTL                |
+| WebSocket concurrency control | Atomic `INCR`/`DECR` counters  |
+| Leaderboard blind-mode cache  | Key with computed TTL          |
 
 One dependency, five roles. In a resource-constrained deployment, this matters. Redis is also the only component the Celery worker and the FastAPI process both talk to directly (aside from Supabase), making it the natural coordination point.
 
@@ -198,18 +199,19 @@ A single container that unzips, installs dependencies, and runs code would need 
 
 Runs **before** the submission enters the Celery queue. Fail fast — don't waste worker time on malicious or malformed uploads.
 
-| Property | Value | Rationale |
-|---|---|---|
-| Image | `dqjudge-verify` (Python 3.13-alpine, minimal) | Small attack surface, fast startup |
-| Network | `none` | No reason to talk to anything |
-| Filesystem | `read_only=True` | Only reads the zip, writes nothing |
-| Memory | 128MB | Zip validation doesn't need more |
-| CPU | 0.5 cores | Sufficient for file inspection |
-| PIDs | 64 | Prevents fork bombs |
-| tmpfs | 10MB, `noexec,nosuid,nodev` | Minimal scratch space |
-| Capabilities | All dropped, `no-new-privileges` | No privilege escalation possible |
+| Property     | Value                                          | Rationale                          |
+| ------------ | ---------------------------------------------- | ---------------------------------- |
+| Image        | `dqjudge-verify` (Python 3.13-alpine, minimal) | Small attack surface, fast startup |
+| Network      | `none`                                         | No reason to talk to anything      |
+| Filesystem   | `read_only=True`                               | Only reads the zip, writes nothing |
+| Memory       | 128MB                                          | Zip validation doesn't need more   |
+| CPU          | 0.5 cores                                      | Sufficient for file inspection     |
+| PIDs         | 64                                             | Prevents fork bombs                |
+| tmpfs        | 10MB, `noexec,nosuid,nodev`                    | Minimal scratch space              |
+| Capabilities | All dropped, `no-new-privileges`               | No privilege escalation possible   |
 
 `verify.py` performs checks in this order:
+
 1. **Magic bytes** — first 4 bytes must be `PK\x03\x04` (ZIP signature)
 2. **Path traversal** — rejects `..`, absolute paths, dotfiles
 3. **Zip bombs** — total uncompressed ≤ 500MB, per-file compression ratio ≤ 100:1 for files > 1KB
@@ -223,14 +225,14 @@ Runs **before** the submission enters the Celery queue. Fail fast — don't wast
 
 Securely unzips the submission and sanitizes `requirements.txt`.
 
-| Property | Value | Rationale |
-|---|---|---|
-| Image | `python:3.10-slim-bookworm` | Matches the runtime environment |
-| Network | `none` | Extraction needs no network |
-| Memory | 128MB | Unzipping is lightweight |
-| CPU | 0.5 cores | Sufficient |
-| tmpfs | 100MB, `noexec,nosuid,nodev` | Scratch space |
-| Filesystem isolation | Only this job's directory mounted | No cross-job access |
+| Property             | Value                             | Rationale                       |
+| -------------------- | --------------------------------- | ------------------------------- |
+| Image                | `python:3.10-slim-bookworm`       | Matches the runtime environment |
+| Network              | `none`                            | Extraction needs no network     |
+| Memory               | 128MB                             | Unzipping is lightweight        |
+| CPU                  | 0.5 cores                         | Sufficient                      |
+| tmpfs                | 100MB, `noexec,nosuid,nodev`      | Scratch space                   |
+| Filesystem isolation | Only this job's directory mounted | No cross-job access             |
 
 The extractor uses a **template-based script injection** pattern. The Python script is stored as a template with `{{variable}}` placeholders. At runtime, `fill_template()` performs string replacement and the filled script is passed as a `python -c` argument. This avoids mounting source code into user-accessible containers.
 
@@ -256,13 +258,13 @@ Any match rejects the entire submission. Only plain package specifiers with opti
 
 Installs user dependencies from the sanitized `requirements.txt`.
 
-| Property | Value | Rationale |
-|---|---|---|
-| Image | `dqjudge-judge` (Python 3.10-slim + `uv`) | `uv` is 10-100x faster than pip — speed matters at 400 submissions/hour |
-| Network | `dqjudge-builder-net` (outbound internet, no ICC) | Needs PyPI access, must not reach other containers |
-| Memory | 1GB | ML dependencies are large |
-| CPU | 1 core | Compilation (if any) is CPU-intensive |
-| tmpfs | 3GB, `noexec,nosuid,nodev` | Large dependency trees |
+| Property | Value                                             | Rationale                                                               |
+| -------- | ------------------------------------------------- | ----------------------------------------------------------------------- |
+| Image    | `dqjudge-judge` (Python 3.10-slim + `uv`)         | `uv` is 10-100x faster than pip — speed matters at 400 submissions/hour |
+| Network  | `dqjudge-builder-net` (outbound internet, no ICC) | Needs PyPI access, must not reach other containers                      |
+| Memory   | 1GB                                               | ML dependencies are large                                               |
+| CPU      | 1 core                                            | Compilation (if any) is CPU-intensive                                   |
+| tmpfs    | 3GB, `noexec,nosuid,nodev`                        | Large dependency trees                                                  |
 
 The network is a programmatically-created Docker bridge with `internal=False` (outbound internet allowed for PyPI) and `enable_icc=false` (blocks container-to-container traffic). This means the builder can download packages but cannot communicate with any other container on the host, including other builders running concurrently.
 
@@ -272,14 +274,14 @@ The install command uses **`--only-binary :all:`**, which is arguably the single
 
 Executes the user's model against the feature dataset.
 
-| Property | Value | Rationale |
-|---|---|---|
-| Image | `dqjudge-judge` | Same image as builder, consistent Python environment |
-| Network | `none` | Code execution must be fully isolated |
-| Memory | 1GB | ML inference can be memory-intensive |
-| CPU | 1 core | Fair and consistent measurement |
-| tmpfs | 100MB, `noexec,nosuid,nodev` | Scratch space |
-| Volumes | Job directory (rw), features data (ro) | Writes predictions, reads features. **No labels.** |
+| Property | Value                                  | Rationale                                            |
+| -------- | -------------------------------------- | ---------------------------------------------------- |
+| Image    | `dqjudge-judge`                        | Same image as builder, consistent Python environment |
+| Network  | `none`                                 | Code execution must be fully isolated                |
+| Memory   | 1GB                                    | ML inference can be memory-intensive                 |
+| CPU      | 1 core                                 | Fair and consistent measurement                      |
+| tmpfs    | 100MB, `noexec,nosuid,nodev`           | Scratch space                                        |
+| Volumes  | Job directory (rw), features data (ro) | Writes predictions, reads features. **No labels.**   |
 
 The runner (`runner.py`) imports `solution.py` from user code and calls `preprocess(df)` → `load_model()` → `predict(df_processed, model)`. It measures model file size via `glob("model.*")` and `predict()` latency via `time.perf_counter()`. Results are written to `predictions.csv` and a metadata JSON file.
 
@@ -311,13 +313,13 @@ Registration is whitelist-gated at the database level. A Postgres trigger (`hand
 
 Rate limits are per-user for authenticated endpoints and per-IP for public ones:
 
-| Endpoint | Limit | Key |
-|---|---|---|
-| `POST /submissions` | 1/minute | User ID |
-| `GET /submissions/*` | 10-20/minute | User ID |
-| `GET /leaderboard` | 10/minute | IP address |
-| `GET /admin/*` | 30/minute | User ID |
-| WebSocket connections | 10 new/minute, 1 active | User ID |
+| Endpoint              | Limit                   | Key        |
+| --------------------- | ----------------------- | ---------- |
+| `POST /submissions`   | 1/minute                | User ID    |
+| `GET /submissions/*`  | 10-20/minute            | User ID    |
+| `GET /leaderboard`    | 10/minute               | IP address |
+| `GET /admin/*`        | 30/minute               | User ID    |
+| WebSocket connections | 10 new/minute, 1 active | User ID    |
 
 The rate limiter performs **independent JWT verification** using Supabase's JWKS (JSON Web Key Set). It cannot call the async Supabase client (it runs in a synchronous middleware context), so it fetches the public keys from `{SUPABASE_URL}/auth/v1/.well-known/jwks.json` with a 5-minute TTL cache and a thread-safe refresh using a double-checked lock pattern.
 
@@ -359,6 +361,7 @@ Row-Level Security (RLS) is enforced on all tables:
 RPC functions (`increment_submission_count`, `update_best_score`) are explicitly locked to `service_role` via `REVOKE` statements on `PUBLIC`, `authenticated`, and `anon`. This is defense-in-depth against client-side score manipulation — even if a user obtains the function name, they cannot call it.
 
 Triggers protect data integrity:
+
 - `protect_role_on_update` — blocks role column changes unless the caller is admin, `service_role`, or `postgres`
 - `enforce_default_role_on_insert` — forces `role='user'` on insert for non-privileged callers
 
@@ -374,6 +377,7 @@ Triggers protect data integrity:
 Before the competition, [Salah Chafai](https://x-0r.com/) performed a penetration test of the platform. The audit uncovered critical issues — RLS policy gaps that allowed cross-team data access, RPC permission misconfigurations that could enable score manipulation, and several game-breaking exploits that, while not system-threatening, would have undermined competition fairness.
 
 The findings drove a hardening sprint that resulted in:
+
 - Column-level `GRANT` restrictions on the `teams` table
 - `REVOKE` of scoring RPCs from all non-service roles
 - WebSocket authentication and concurrency fixes
@@ -401,13 +405,13 @@ Polling would multiply the load on every endpoint by the number of active submis
 
 The worker publishes progress milestones via `redis.xadd()`:
 
-| Progress | Phase | Message |
-|---|---|---|
-| 5% | Setup | Downloading submission... |
-| 15% | Extractor | Validating submission... |
-| 30% | Builder | Installing your dependencies... |
-| 55% | Runner | Running evaluation... |
-| 100% | Complete | Evaluation complete. |
+| Progress | Phase     | Message                         |
+| -------- | --------- | ------------------------------- |
+| 5%       | Setup     | Downloading submission...       |
+| 15%      | Extractor | Validating submission...        |
+| 30%      | Builder   | Installing your dependencies... |
+| 55%      | Runner    | Running evaluation...           |
+| 100%     | Complete  | Evaluation complete.            |
 
 Terminal messages carry `status="accepted"` or `status="rejected"` with the full verdict data (score, F1, latency, size) or a human-readable rejection reason.
 

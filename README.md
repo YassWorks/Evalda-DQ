@@ -1,6 +1,8 @@
 <div align="center">
 
-# Evalda
+<div align="center">
+    <img src="./assets/logo.svg" alt="Evalda cover" style="width:10%;max-width:10%;height:auto;" />
+</div>
 
 **Open-source ML competition judging platform**
 
@@ -18,7 +20,7 @@ score them on accuracy, size, and latency, and rank teams on a live anonymous le
 
 ---
 
-**[Architecture](ARCHITECTURE.md)** · **[Workflow](WORKFLOW.md)** · **[Contributing](CONTRIBUTING.md)**
+**[Architecture](docs/ARCHITECTURE.md)** · **[Workflow](docs/WORKFLOW.md)** · **[Contributing](CONTRIBUTING.md)**
 
 </div>
 
@@ -26,17 +28,15 @@ score them on accuracy, size, and latency, and rank teams on a live anonymous le
 
 ## Battle-Tested
 
-Evalda was built for [DataQuest 2026](https://github.com/ieee-insat-sb-cs) — the annual data science competition run by the IEEE INSAT SB CS Chapter and ACM INSAT as part of the DataOverflow event.
+Evalda was built for DataQuest 2026 — the annual data science competition run by the IEEE INSAT SB CS Chapter and ACM INSAT as part of the DataOverflow event.
 
-| Metric | Value |
-|---|---|
-| Duration | 7 continuous hours |
-| Participants | 164 across 41 teams |
-| Total submissions | 1,452 (435 accepted, 1,017 rejected) |
-| Peak throughput | 400 submissions in one hour |
-| Total downtime | < 1 minute (two brief maintenance windows) |
-| DDoS attacks absorbed | 3 |
-| Targeted exploit attempts | Multiple, all mitigated |
+| Metric            | Value                                      |
+| ----------------- | ------------------------------------------ |
+| Duration          | 7 continuous hours                         |
+| Participants      | 164 across 41 teams                        |
+| Total submissions | 1,452 (435 accepted, 1,017 rejected)       |
+| Peak throughput   | 400 submissions in one hour                |
+| Total downtime    | < 1 minute (two brief maintenance windows) |
 
 ---
 
@@ -46,48 +46,71 @@ Teams submit a `.zip` containing a Python solution, a trained model, and a `requ
 
 1. **Validates** the zip in a security sandbox (path traversal, zip bombs, symlinks, extension allowlist)
 2. **Extracts** and sanitizes `requirements.txt` (blocks malicious pip options)
-3. **Installs** dependencies in an isolated container with outbound-only internet (`--only-binary :all:`)
+3. **Installs** dependencies in an isolated container with outbound-only internet
 4. **Runs** the model in a fully sandboxed container (no network, no labels, resource-capped)
-5. **Scores** the predictions in a trusted process outside all containers (Macro F1 × size penalty × latency penalty)
+5. **Scores** the predictions in a trusted process outside all containers
 6. **Streams** real-time progress to the participant via WebSocket
-7. **Updates** the anonymous leaderboard with blind-mode support
+7. **Updates** the anonymous leaderboard with blind-hour support
 
 Every container runs with all capabilities dropped, no privilege escalation, memory and CPU limits, and tmpfs with `noexec`. Ground-truth labels never enter any container. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full rationale.
 
-```
-Nginx → FastAPI (4 workers) → Celery (2 workers) → Docker containers → Supabase
-                                      │
-                                    Redis
-                              (broker, streams,
-                            rate limits, cache)
+```mermaid
+flowchart LR
+%% Defining aesthetic styles for the docs
+classDef proxy fill:#2C3E50,stroke:#fff,stroke-width:2px,color:#fff;
+classDef api fill:#059669,stroke:#fff,stroke-width:2px,color:#fff;
+classDef worker fill:#D97706,stroke:#fff,stroke-width:2px,color:#fff;
+classDef docker fill:#2496ED,stroke:#fff,stroke-width:2px,color:#fff;
+classDef db fill:#3ECF8E,stroke:#fff,stroke-width:2px,color:#111;
+classDef cache fill:#DC382D,stroke:#fff,stroke-width:2px,color:#fff;
+
+    %% Core Pipeline
+    N[Nginx]:::proxy -->|HTTP / REST| F(FastAPI<br>4 Workers):::api
+    F -->|Enqueues Tasks| C{Celery<br>2 Workers}:::worker
+    C -->|Spins up / Executes| D[[Docker Containers]]:::docker
+    D -->|Persists Data| S[(Supabase)]:::db
+
+    %% Redis Sub-system
+    R[(Redis<br>Broker, Streams,<br>Rate Limits, Cache)]:::cache
+
+    %% Connections to Redis
+    F <-->|Rate limits, Cache,<br>Publishes to Stream| R
+    C <-->|Consumes from Stream,<br>Updates State| R
+
+    %% Creating a bounding box for the Backend Logic to group them visually
+    subgraph Core Backend
+        F
+        C
+        R
+    end
 ```
 
 ---
 
 ## Tech Stack
 
-| Component | Technology | Role |
-|---|---|---|
-| Frontend | Next.js 16, shadcn/ui, TanStack Query | Submission UI, team dashboard, leaderboard, admin panel |
-| Backend API | FastAPI, 4 uvicorn workers | Auth, rate limiting, submission intake, WebSocket streaming |
-| Task Queue | Celery, 2 workers | Judging pipeline orchestration |
-| Containers | Docker (socket-mounted, sibling containers) | Sandboxed code execution across 4 phases |
-| Database | Supabase Postgres + RLS | Profiles, teams, submissions, whitelist |
-| Auth | Supabase Auth (JWT) | Whitelist-gated registration, token verification |
-| Storage | Supabase Storage | Submission zip files (private, 50MB, zip-only) |
-| Cache / Broker | Redis 7.2 | Task broker, verdict streams, rate limits, leaderboard cache |
-| Reverse Proxy | Nginx | SSL termination, request filtering |
-| Deployment | Azure VM + Vercel + Supabase Cloud | Single-VM backend, serverless frontend, managed DB |
+| Component      | Technology                                  | Role                                                         |
+| -------------- | ------------------------------------------- | ------------------------------------------------------------ |
+| Frontend       | Next.js 16, shadcn/ui, TanStack Query       | Submission UI, team dashboard, leaderboard, admin panel      |
+| Backend API    | FastAPI, 4 uvicorn workers                  | Auth, rate limiting, submission intake, WebSocket streaming  |
+| Task Queue     | Celery, 2 workers                           | Judging pipeline orchestration                               |
+| Containers     | Docker (socket-mounted, sibling containers) | Sandboxed code execution across 4 phases                     |
+| Database       | Supabase Postgres + RLS                     | Profiles, teams, submissions, whitelist                      |
+| Auth           | Supabase Auth (JWT)                         | Whitelist-gated registration, token verification             |
+| Storage        | Supabase Storage                            | Submission zip files (private, 50MB, zip-only)               |
+| Cache / Broker | Redis 7.2                                   | Task broker, verdict streams, rate limits, leaderboard cache |
+| Reverse Proxy  | Nginx                                       | SSL termination, request filtering                           |
+| Deployment     | Azure VM + Vercel + Supabase Cloud          | Single-VM backend, serverless frontend, managed DB           |
 
 ---
 
 ## Documentation
 
-| Document | Description |
-|---|---|
+| Document                               | Description                                                                                     |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | **[ARCHITECTURE.md](ARCHITECTURE.md)** | System design, trust boundaries, security model, technology justifications, and lessons learned |
-| **[WORKFLOW.md](WORKFLOW.md)** | Step-by-step submission lifecycle from upload to leaderboard, with sequence diagram |
-| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Development setup, contribution guidelines, and where to safely make changes |
+| **[WORKFLOW.md](WORKFLOW.md)**         | Step-by-step submission lifecycle from upload to leaderboard, with sequence diagram             |
+| **[CONTRIBUTING.md](CONTRIBUTING.md)** | Development setup, contribution guidelines, and where to safely make changes                    |
 
 ---
 
@@ -110,6 +133,7 @@ docker compose up --build
 ```
 
 This starts Nginx, Redis, the FastAPI backend, and the Celery worker. On first run, the system automatically:
+
 - Downloads validation data (features + labels) from configured URLs
 - Seeds teams and whitelist entries from `data/teams.json`
 - Creates the admin account
@@ -135,6 +159,7 @@ supabase db push
 ```
 
 Or apply them manually from `supabase/migrations/` in your Supabase dashboard. The migrations create:
+
 - `profiles` and `teams` tables with RLS policies
 - `team_whitelist` for registration gating
 - `submissions` table and storage bucket
@@ -147,11 +172,11 @@ Create a `data/teams.json` (see `data/teams.example.json`) with your teams:
 
 ```json
 [
-  {
-    "name": "Team Alpha",
-    "leader_email": "leader@example.com",
-    "members": ["member1@example.com", "member2@example.com"]
-  }
+    {
+        "name": "Team Alpha",
+        "leader_email": "leader@example.com",
+        "members": ["member1@example.com", "member2@example.com"]
+    }
 ]
 ```
 
@@ -163,20 +188,20 @@ Only whitelisted emails can register. On signup, users are automatically linked 
 
 Key environment variables (see `backend/.env.example` for the full list):
 
-| Variable | Description |
-|---|---|
-| `SUPABASE_URL` | Your Supabase project URL |
-| `SUPABASE_KEY` | Supabase `service_role` key (not the anon key) |
-| `SUPABASE_JWT_SECRET` | JWT secret for HS256 token verification |
-| `REDIS_PASSWORD` | Redis authentication password |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | Admin account credentials (seeded on startup) |
-| `COMPETITION_START` / `COMPETITION_END` | ISO timestamps for competition window |
-| `BLIND_DURATION_HOURS` | Hours before end when leaderboard freezes (default: 1) |
-| `MAX_SUBMISSIONS_PER_TEAM` | Accepted submission cap per team (default: 20) |
-| `JUDGE_MEM_LIMIT` | Memory limit for builder/runner containers (default: `1g`) |
-| `JUDGE_TIMEOUT_SECONDS` | Container execution timeout (default: 120) |
-| `FEATURES_URL` / `LABELS_URL` | URLs to download validation data on startup |
-| `TEAMS_URL` | URL to download team data JSON on startup |
+| Variable                                | Description                                                |
+| --------------------------------------- | ---------------------------------------------------------- |
+| `SUPABASE_URL`                          | Your Supabase project URL                                  |
+| `SUPABASE_KEY`                          | Supabase `service_role` key (not the anon key)             |
+| `SUPABASE_JWT_SECRET`                   | JWT secret for HS256 token verification                    |
+| `REDIS_PASSWORD`                        | Redis authentication password                              |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD`        | Admin account credentials (seeded on startup)              |
+| `COMPETITION_START` / `COMPETITION_END` | ISO timestamps for competition window                      |
+| `BLIND_DURATION_HOURS`                  | Hours before end when leaderboard freezes (default: 1)     |
+| `MAX_SUBMISSIONS_PER_TEAM`              | Accepted submission cap per team (default: 20)             |
+| `JUDGE_MEM_LIMIT`                       | Memory limit for builder/runner containers (default: `1g`) |
+| `JUDGE_TIMEOUT_SECONDS`                 | Container execution timeout (default: 120)                 |
+| `FEATURES_URL` / `LABELS_URL`           | URLs to download validation data on startup                |
+| `TEAMS_URL`                             | URL to download team data JSON on startup                  |
 
 ---
 
