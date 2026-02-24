@@ -1,6 +1,8 @@
 .vscode/
 learning/
-notes/markdowns/
+notes
 .agent/
 .gemini/
 exploit.sh
+notes/
+.github/instructions
