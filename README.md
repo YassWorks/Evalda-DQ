@@ -100,7 +100,7 @@ classDef cache fill:#DC382D,stroke:#fff,stroke-width:2px,color:#fff;
 | Storage        | Supabase Storage                            | Submission zip files (private, 50MB, zip-only)               |
 | Cache / Broker | Redis 7.2                                   | Task broker, verdict streams, rate limits, leaderboard cache |
 | Reverse Proxy  | Nginx                                       | SSL termination, request filtering                           |
-| Deployment     | Azure VM + Vercel + Supabase Cloud          | Single-VM backend, frontend, managed DB           |
+| Deployment     | Azure VM + Vercel + Supabase Cloud          | Single-VM backend, frontend, managed DB                      |
 
 ---
 
@@ -110,7 +110,6 @@ classDef cache fill:#DC382D,stroke:#fff,stroke-width:2px,color:#fff;
 | ------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | **[ARCHITECTURE.md](docs/ARCHITECTURE.md)** | System design, trust boundaries, security model, technology justifications, and lessons learned |
 | **[WORKFLOW.md](docs/WORKFLOW.md)**         | Step-by-step submission lifecycle from upload to leaderboard, with sequence diagram             |
-| **[CONTRIBUTING.md](CONTRIBUTING.md)**      | Development setup, contribution guidelines, and where to safely make changes                    |
 
 ---
 
@@ -244,7 +243,6 @@ Evalda-DQ/
 ├── docs/
 │   ├── ARCHITECTURE.md                      # System design deep dive
 │   └── WORKFLOW.md                          # Submission lifecycle walkthrough
-├── CONTRIBUTING.md                          # Development and contribution guide
 └── README.md                                # This file
 ```
 
