@@ -11,9 +11,7 @@ from app.utils.logger import get_logger
 
 logger = get_logger(__name__)
 
-# ---------------------------------------------------------------------------
 # JWKS cache – fetched from Supabase, refreshed every 5 minutes at most.
-# ---------------------------------------------------------------------------
 _jwks_cache: dict = {"keys": [], "fetched_at": 0.0}
 _jwks_lock = threading.Lock()
 _JWKS_TTL = 300  # seconds
@@ -39,7 +37,7 @@ def _refresh_jwks() -> list:
         return keys
     except Exception as e:
         logger.error(f"Failed to fetch JWKS: {e}")
-        # Return stale keys if we have them, otherwise re-raise
+        # return stale keys if we have them, otherwise re-raise
         if _jwks_cache["keys"]:
             return _jwks_cache["keys"]
         raise
@@ -51,7 +49,7 @@ def _get_jwks() -> list:
     if now - _jwks_cache["fetched_at"] < _JWKS_TTL and _jwks_cache["keys"]:
         return _jwks_cache["keys"]
     with _jwks_lock:
-        # Double-check after acquiring lock
+        # double-check after acquiring lock
         if now - _jwks_cache["fetched_at"] < _JWKS_TTL and _jwks_cache["keys"]:
             return _jwks_cache["keys"]
         return _refresh_jwks()
@@ -64,7 +62,6 @@ def _decode_and_verify(token: str) -> dict:
     Falls back to the legacy HS256 shared secret (SUPABASE_JWT_SECRET) when
     the JWKS route isn't available or the token uses HS256.
     """
-    # Read the token header to determine the algorithm / kid
     try:
         header = jwt.get_unverified_header(token)
     except jwt.exceptions.DecodeError:
@@ -76,7 +73,6 @@ def _decode_and_verify(token: str) -> dict:
     # --- Asymmetric (ES256 / RS256 etc.) via JWKS ---
     if alg != "HS256":
         jwks_keys = _get_jwks()
-        # Find the matching key by kid
         matched = None
         for k in jwks_keys:
             if kid and k.get("kid") == kid:

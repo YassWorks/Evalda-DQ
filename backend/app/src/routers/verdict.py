@@ -4,7 +4,7 @@ from app.src.auth.ws_guard import WebSocketGuard
 from app.src.auth.rules import authenticate_websocket
 from app.src.db.client import SupabaseDbDepWs, RedisDepWs
 from app.utils.logger import get_logger
-import redis.asyncio as aioredis
+
 
 router = APIRouter(prefix="/verdict", tags=["Verdict"])
 logger = get_logger(__name__)

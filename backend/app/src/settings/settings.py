@@ -99,5 +99,12 @@ class Settings:
     COMPETITION_END: str = os.getenv("COMPETITION_END", "")
     BLIND_DURATION_HOURS: float = float(os.getenv("BLIND_DURATION_HOURS", "1"))
 
+    # --- validation data URLs ---
+
+    FEATURES_URL: str = os.getenv("FEATURES_URL", "")
+    LABELS_URL: str = os.getenv("LABELS_URL", "")
+
+    TEAMS_URL: str = os.getenv("TEAMS_URL", "")
+
 
 settings = Settings()

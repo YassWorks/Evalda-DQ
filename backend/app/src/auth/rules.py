@@ -1,4 +1,3 @@
-import jwt
 from fastapi import Header, HTTPException, Request, WebSocket
 from typing import Annotated, Optional
 from app.src.db.client import SupabaseDbDep

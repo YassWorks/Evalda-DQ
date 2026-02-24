@@ -1,6 +1,7 @@
 import sys
 import requests
 from app.utils.logger import get_logger
+from app.src.settings.settings import settings
 
 
 logger = get_logger(__name__)
@@ -10,8 +11,8 @@ def download_validation_data():
     """Download validation data from a remote source and save it to the local filesystem."""
     path_features = "/mnt/features_data"
     path_labels = "/mnt/labels_data"
-    features_url = "https://drive.google.com/uc?export=download&id=1oUTL5ko2DMNvNif3RlRmyDB_KMQOiHjK"
-    labels_url = "https://drive.google.com/uc?export=download&id=1g5M43Nafl_CSq_bN6CR2XlRsHMgQLJxI"
+    features_url = settings.FEATURES_URL
+    labels_url = settings.LABELS_URL
 
     response_features = requests.get(features_url)
     response_labels = requests.get(labels_url)
@@ -31,7 +32,7 @@ def download_validation_data():
 
 def download_team_data(path: str = "/app/data"):
     """Download team data from a remote source and save it to the local filesystem."""
-    url = "https://drive.google.com/uc?export=download&id=1H6CJIiQG3DpQKlWAz4Apt6n4tBCa8e3h"
+    url = settings.TEAMS_URL
     response = requests.get(url)
     if response.status_code == 200:
         with open(path + "/teams.json", "wb") as f:
